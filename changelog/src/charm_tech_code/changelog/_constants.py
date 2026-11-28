@@ -135,7 +135,8 @@ ADVISORY_MERGE_SUBJECT = 'Merge commit from fork'
 #: * A PascalCase exception or warning name, such as `RelationNotFoundError`.
 #: * Anything immediately followed by a call's parentheses: `load_config()`,
 #:   `_Abort(0)`. The parentheses are part of the match.
-#: * A dotted name, such as `ops.hookcmds`, `CheckLevel.UNSET` or `uv.lock`.
+#: * A dotted name, such as `ops.hookcmds`, `CheckLevel.UNSET`, `uv.lock` or
+#:   `test_charm.py`.
 #:   English puts a space after a full stop, so a dot with a letter straight
 #:   after it is a name. The first part has to be at least two characters,
 #:   which leaves "e.g" alone, and anything inside a URL (preceded by a
@@ -153,7 +154,7 @@ CODE_WORD_REGEX = re.compile(
     r'|(?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b'
     r'(?:\([^()\s]*\))?'
     r'|(?:[A-Za-z]\w*\.)*[A-Za-z]\w*\([^()\s]*\)'
-    r'|[A-Za-z][A-Za-z\d]+(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)'
+    r'|[A-Za-z]\w+(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)'
     r'|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b'
     r')'
 )

@@ -845,6 +845,8 @@ class TestCodeSpans:
                 'use `CheckLevel.UNSET` in `testing.CheckInfo`',
             ),
             ('update advice about uv.lock', 'update advice about `uv.lock`'),
+            ('refactor test_charm.py', 'refactor `test_charm.py`'),
+            ('use pytest_jubilant.Juju', 'use `pytest_jubilant.Juju`'),
             ('a public event in ops.testing.', 'a public event in `ops.testing`.'),
             ('drop unused MODEL_SETTINGS', 'drop unused `MODEL_SETTINGS`'),
         ],
