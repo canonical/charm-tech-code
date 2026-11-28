@@ -172,13 +172,14 @@ consequence rather than as a change.
 ## The title
 
 The release is titled with its version, a colon, and a short summary of
-what it is mostly about. You write the summary, and you write it last,
-from the one or two topics your notes spend the most words on. A change
-that is not in the notes, or only gets a clause, is not in the title. The exemplars' headings
-are their titles, so match those: a few words, starting in lower case
-unless the first word is a name, with no version number and no full stop.
-For example, "fix how duplicate events are identified" or "ops.testing
-usability improvements". A routine release can say so: "assorted fixes".
+what it is mostly about. You write the summary. Work out which one or
+two topics your notes will spend the most words on, and take the summary
+from those. A change that is not in the notes, or only gets a clause, is
+not in the title. The exemplars' headings are their titles, so match
+those: a few words, starting in lower case unless the first word is a
+name, with no version number and no full stop. For example, "fix how
+duplicate events are identified" or "ops.testing usability
+improvements". A routine release can say so: "assorted fixes".
 
 ## Output
 
