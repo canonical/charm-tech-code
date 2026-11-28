@@ -372,9 +372,12 @@ CHARM_TECH_TEAM: tuple[str, ...] = (
     'tromai',
     # Previously on the team, and in ranges that are still being released from.
     'dima.tisnek@canonical.com',
+    'dimaqq',
     'tiexin.guo@canonical.com',
+    'IronCore864',
     # Ours, and not people.
     'ben.hoyt+prints-charming-bot@canonical.com',
+    'prints-charming-bot',
     'dependabot[bot]',
     'Copilot',
 )

@@ -76,8 +76,10 @@ def credit_for(
             release and takes one edit, while crediting nobody is invisible
             until a contributor notices.
         login: The GitHub login of the author of the pull request the commit
-            came from, if the caller looked it up. When given, it decides the
-            credit on its own, and `name` and `email` are not consulted.
+            came from, if the caller looked it up. When given, it decides who
+            is credited, and `name` is not consulted. A commit whose `email`
+            belongs to one of `team` is still not credited, so a login can
+            add a credit but never take a team member off the team.
 
     Returns:
         `@handle` when there is a login or a handle can be recovered from the
@@ -85,12 +87,12 @@ def credit_for(
         author is one of `team` and so is not a guest to be thanked.
     """
     members = normalise_team(team)
-    if login is not None and login.strip().lstrip('@'):
-        login = login.strip().lstrip('@')
-        return None if login.casefold() in members else f'@{login}'
     handle = derive_handle(email)
     if email.strip().casefold() in members:
         return None
     if handle is not None and handle.casefold() in members:
         return None
+    if login is not None and login.strip().lstrip('@'):
+        login = login.strip().lstrip('@')
+        return None if login.casefold() in members else f'@{login}'
     return f'@{handle}' if handle is not None else name.strip() or None

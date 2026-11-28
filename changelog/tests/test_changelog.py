@@ -46,9 +46,11 @@ from unittest import mock
 import pytest
 
 from charm_tech_code.changelog import _cli
+from charm_tech_code.changelog._authors import credit_for
 from charm_tech_code.changelog._constants import (
     CATEGORIES,
     CATEGORY_HEADINGS,
+    CHARM_TECH_TEAM,
     GIT_LOG_FORMAT,
     MINOR_BUMP_CATEGORIES,
 )
@@ -967,6 +969,28 @@ class TestLoginCredit:
             log, team=OPERATOR_TEAM, backports=backports, logins={3: 'bundle-ojoy'}
         )['fix']
         assert [change.credit for change in batch.includes] == ['@bundle-ojoy', 'Bundle Ojoy']
+
+    def test_a_login_does_not_take_a_team_member_off_the_team(self):
+        # The commit's address says Focal is on the team, whatever opened the
+        # pull request.
+        assert self.parse(FOCAL, {1: 'bundle-ojoy'}) == [Change('Polish the runes', 1)]
+
+    @pytest.mark.parametrize(
+        ('name', 'email', 'login'),
+        [
+            ('Dima Tisnek', 'dima.tisnek@canonical.com', 'dimaqq'),
+            ('Tiexin Guo', 'tiexin.guo@canonical.com', 'IronCore864'),
+            ('Dima Tisnek', 'dimaqq@example.com', 'dimaqq'),
+            ('Tiexin Guo', 'tiexin@example.com', 'IronCore864'),
+            ('Ben Hoyt', 'ben.hoyt+prints-charming-bot@canonical.com', 'prints-charming-bot'),
+        ],
+    )
+    def test_former_members_and_bots_are_not_credited_by_login(
+        self, name: str, email: str, login: str
+    ):
+        # Uses the real team, because ranges still being released from carry
+        # commits from people who have left it.
+        assert credit_for(name, email, CHARM_TECH_TEAM, login=login) is None
 
 
 class TestGitHubLoginsOption:
