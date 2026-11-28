@@ -87,11 +87,13 @@ def title_suggestions(title: str) -> list[str]:
     if not match:
         return []
     summary = match.group('summary').strip()
-    prose = CODE_SPAN_REGEX.sub(' ', summary)
 
     suggestions: list[str] = []
 
     wrapped = code_spans(summary)
+    # Words that are code are not checked as prose, whether or not the title
+    # already has them in backticks.
+    prose = CODE_SPAN_REGEX.sub(' ', wrapped)
     if wrapped != summary:
         before = set(CODE_SPAN_REGEX.findall(summary))
         names = [span for span in CODE_SPAN_REGEX.findall(wrapped) if span not in before]

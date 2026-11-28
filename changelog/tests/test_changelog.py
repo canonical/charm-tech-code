@@ -914,6 +914,9 @@ class TestTitleSuggestions:
     def test_an_abbreviation_is_spelled_out(self, title: str, expected: str):
         assert title_suggestions(title) == [expected]
 
+    def test_code_is_not_also_checked_as_prose(self):
+        assert title_suggestions('fix: drop deps() helper') == ['Put code in backticks: `deps()`.']
+
     def test_a_product_name_in_lower_case_is_suggested(self):
         [suggestion] = title_suggestions('docs: fix the jubilant module name')
         assert suggestion.startswith('Write "Jubilant" with a capital')
