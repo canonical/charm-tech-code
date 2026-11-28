@@ -31,11 +31,18 @@ The commits the changelog leaves out (`chore`, and a security advisory's merge) 
 `--public-api` is optional too: a text file of what the package exports at this release, such as each public module's `__all__`, which the model treats as fact. Commit messages often name a class by the module it was written in rather than where a charm imports it from, and without this the model can only guess or ask. For `ops`, a script like this writes it:
 
 ```python
+import types
+
 import ops, ops.pebble, ops.testing
 
 for module in (ops, ops.pebble, ops.testing):
-    # ops.pebble has no __all__, so fall back to its public names.
-    names = getattr(module, '__all__', None) or [n for n in dir(module) if not n.startswith('_')]
+    # ops.pebble has no __all__, so fall back to its public names, leaving
+    # out the modules it imports.
+    names = getattr(module, '__all__', None) or [
+        n
+        for n in dir(module)
+        if not n.startswith('_') and not isinstance(getattr(module, n), types.ModuleType)
+    ]
     print(f'{module.__name__}: {", ".join(sorted(names))}')
 ```
 
