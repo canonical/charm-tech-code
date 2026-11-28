@@ -103,7 +103,12 @@ def title_suggestions(title: str) -> list[str]:
 
     for name in PRODUCT_NAMES:
         lower = name.lower()
-        if _words(prose, lower):
+        # The changelog line capitalises the summary's first letter (see
+        # `_parse._capitalise`), so a name that starts the summary is fine.
+        checked = prose
+        if _words(prose[: len(lower) + 1], lower):
+            checked = prose[len(lower) :]
+        if _words(checked, lower):
             suggestions.append(
                 f'Write "{name}" with a capital, if it means the product. If it means '
                 f'the package or the command, put `{lower}` in backticks.'

@@ -917,6 +917,10 @@ class TestTitleSuggestions:
         [suggestion] = title_suggestions('docs: fix the jubilant module name')
         assert suggestion.startswith('Write "Jubilant" with a capital')
 
+    def test_a_product_name_later_in_the_summary_is_still_suggested(self):
+        [suggestion] = title_suggestions('fix: jubilant timeouts when juju is slow')
+        assert suggestion.startswith('Write "Juju" with a capital')
+
     @pytest.mark.parametrize(
         'title',
         [
@@ -925,6 +929,8 @@ class TestTitleSuggestions:
             'ci: ignore juju/4 timeouts',
             'chore: tidy `pebble` and `k8s` imports',
             'docs: use the Pebble and Juju names',
+            # The changelog line capitalises the first letter anyway.
+            'fix: jubilant wait timeout',
         ],
     )
     def test_names_and_abbreviations_inside_other_things_are_left_alone(self, title: str):
