@@ -33,9 +33,9 @@ import re
 from ._constants import CODE_SPAN_REGEX, COMMIT_SUBJECT_REGEX, PR_SUFFIX_REGEX
 from ._parse import code_spans
 
-#: Abbreviations to spell out, and what to spell them out as. Each is matched
-#: as a whole word, outside backticks, so `k8s` in a package name in
-#: backticks is left alone.
+# Abbreviations to spell out, and what to spell them out as. Each is matched
+# as a whole word, outside backticks, so `k8s` in a package name in
+# backticks is left alone.
 ABBREVIATIONS: dict[str, str] = {
     'K8s': 'Kubernetes',
     'k8s': 'Kubernetes',
@@ -45,9 +45,9 @@ ABBREVIATIONS: dict[str, str] = {
     'i.e.': 'that is',
 }
 
-#: Product names, as they are written in prose. A lower-case one outside
-#: backticks is most likely the product rather than the package or the
-#: command, which would belong in backticks.
+# Product names, as they are written in prose. A lower-case one outside
+# backticks is most likely the product rather than the package or the
+# command, which would belong in backticks.
 PRODUCT_NAMES: tuple[str, ...] = (
     'Charmcraft',
     'Charmhub',
