@@ -45,8 +45,8 @@ class GitHub:
         headers = {'Accept': accept, 'X-GitHub-Api-Version': '2022-11-28'}
         if self.token:
             headers['Authorization'] = f'Bearer {self.token}'
-        request = urllib.request.Request(url, headers=headers)  # noqa: S310 (always https)
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        request = urllib.request.Request(url, headers=headers)  # ruff: ignore[suspicious-url-open-usage] (always https)
+        with urllib.request.urlopen(request, timeout=30) as response:  # ruff: ignore[suspicious-url-open-usage]
             return response.read(), response.headers.get('Link', '')
 
     def get(self, path: str) -> Any:
