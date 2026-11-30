@@ -215,6 +215,32 @@ def search_candidates(
     )
 
 
+def search_open_issues(repo: str, phrase: str) -> list[dict[str, Any]]:
+    """Open issues containing `phrase`, with who wrote each body and comment.
+
+    GitHub's search ignores punctuation, so this matches more than `phrase`
+    itself: searching for "Workflow: ops" also finds "workflow ops Integration
+    Tests". Check each result for the exact text before relying on it.
+    """
+    return (
+        gh_json(
+            'issue',
+            'list',
+            '--repo',
+            repo,
+            '--state',
+            'open',
+            '--search',
+            f'"{phrase}"',
+            '--json',
+            'number,author,body,comments',
+            '--limit',
+            '20',
+        )
+        or []
+    )
+
+
 def existing_labels(repo: str) -> set[str]:
     """Return the set of label names that already exist in `repo`."""
     data = gh_json('label', 'list', '--repo', repo, '--json', 'name', '--limit', '100') or []

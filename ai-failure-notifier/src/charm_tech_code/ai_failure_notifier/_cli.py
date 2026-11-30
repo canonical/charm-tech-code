@@ -17,14 +17,16 @@
 
 from __future__ import annotations
 
+import argparse
 import dataclasses
 import datetime
 import os
 import sys
+from collections.abc import Sequence
 from typing import Any
 
-from . import _github, _openrouter, _prompt, _summary
-from ._apply import apply_entry, plain_fallback_body, render_body
+from . import _github, _notify, _openrouter, _prompt, _summary
+from ._apply import apply_entry, plain_fallback_body, plain_fallback_title, render_body
 from ._candidates import build_candidates_block
 from ._constants import MARKER_PREFIX
 from ._envelope import describe_envelope, normalise_envelope, validate_envelope
@@ -166,7 +168,7 @@ def _apply_plain_fallback(
         entry = {
             'action': 'new',
             'body': plain_fallback_body(config.workflow_name),
-            'title': f"Scheduled workflow '{config.workflow_name}' failed",
+            'title': plain_fallback_title(config.workflow_name),
             'labels': [],
             'issue_type': None,
         }
@@ -304,8 +306,8 @@ def _apply_envelope(
         apply_entry(config.repo, also_entry, trailer, config.workflow_name, config.run_url)
 
 
-def main() -> int:
-    """Entry point: locate the run's marker, enrich or fall back, apply, and exit."""
+def enrich() -> int:
+    """The `enrich` subcommand: locate the run's marker, enrich or fall back, and apply."""
     config = _read_config()
 
     enriched_issue, origin_kind, origin_issue = _resolve_origin(config)
@@ -342,6 +344,29 @@ def main() -> int:
     trailer = f'{enriched_marker}\n{render_model_stamp(answered_by)}\n{signature_stamp}'
     _apply_envelope(config, envelope, origin_kind, origin_issue, enriched_marker, trailer)
     return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Entry point: run the subcommand named on the command line."""
+    parser = argparse.ArgumentParser(
+        prog='ai-failure-notifier',
+        description='Report a failed scheduled workflow run as a GitHub issue.',
+    )
+    subcommands = parser.add_subparsers(dest='subcommand', required=True)
+    # Two subcommands rather than one, so that each runs in its own job: only
+    # `enrich` needs the API key, and `notify` has to work without it.
+    subcommands.add_parser(
+        'notify',
+        help='Open an issue for the failed run, or comment on the open one. Needs no API key.',
+    )
+    subcommands.add_parser(
+        'enrich',
+        help="Rewrite what `notify` posted from the run's logs, using an LLM if there is a key.",
+    )
+    args = parser.parse_args(argv)
+    if args.subcommand == 'notify':
+        return _notify.main()
+    return enrich()
 
 
 if __name__ == '__main__':

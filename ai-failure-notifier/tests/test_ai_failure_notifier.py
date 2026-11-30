@@ -47,6 +47,7 @@ from charm_tech_code.ai_failure_notifier import (
     _github,
     _markers,
     _models,
+    _notify,
     _openrouter,
     _prompt,
     _signatures,
@@ -1099,7 +1100,7 @@ class MainFlowTests(unittest.TestCase):
         ):
             for p in patches:
                 stack.enter_context(p)
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         call_openrouter.assert_not_called()
         gh_calls.assert_called_once()
@@ -1126,7 +1127,7 @@ class MainFlowTests(unittest.TestCase):
         ):
             for p in patches:
                 stack.enter_context(p)
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         edit_calls = [c for c in gh_calls.call_args_list if c.args[:2] == ('issue', 'edit')]
         self.assertEqual(len(edit_calls), 1)
@@ -1175,7 +1176,7 @@ class MainFlowTests(unittest.TestCase):
         ):
             for p in patches:
                 stack.enter_context(p)
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         pointer = [
             c
@@ -1211,7 +1212,7 @@ class MainFlowTests(unittest.TestCase):
         ):
             for p in patches:
                 stack.enter_context(p)
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         comment_calls = [c for c in gh_calls.call_args_list if c.args[:2] == ('issue', 'comment')]
         self.assertEqual(len(comment_calls), 1)
@@ -1232,7 +1233,7 @@ class MainFlowTests(unittest.TestCase):
         ):
             for p in patches:
                 stack.enter_context(p)
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         call_openrouter.assert_not_called()
 
@@ -1311,7 +1312,7 @@ class OneArtefactPerFailureTests(unittest.TestCase):
             ),
             mock.patch.object(_summary, 'write_step_summary') as summary,
         ):
-            self.assertEqual(_cli.main(), 0)
+            self.assertEqual(_cli.enrich(), 0)
         return summary
 
     def test_a_comment_on_the_same_issue_replaces_the_notifiers_comment(self):
@@ -1773,7 +1774,7 @@ class CandidatePoolTests(unittest.TestCase):
             mock.patch.object(_github, 'gh'),
             mock.patch.object(_summary, 'write_step_summary'),
         ):
-            _cli.main()
+            _cli.enrich()
         return captured['block']
 
     def test_commented_origin_issue_is_offered_as_a_candidate(self):
@@ -1973,7 +1974,7 @@ class MainDegradationTests(unittest.TestCase):
             mock.patch.object(_github, 'gh', side_effect=gh_calls),
             mock.patch.object(_summary, 'write_step_summary') as summary,
         ):
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         self.assertTrue(
             any('Marker lookup failed' in c.args[0] for c in summary.call_args_list),
@@ -1998,7 +1999,7 @@ class MainDegradationTests(unittest.TestCase):
             mock.patch.object(_github, 'gh', side_effect=gh_calls),
             mock.patch.object(_summary, 'write_step_summary') as summary,
         ):
-            rc = _cli.main()
+            rc = _cli.enrich()
         self.assertEqual(rc, 0)
         self.assertTrue(
             any('Candidate search failed' in c.args[0] for c in summary.call_args_list),
@@ -2389,3 +2390,153 @@ class ResolveOriginTests(unittest.TestCase):
         with mock.patch.object(_github, 'fetch_issue_texts', return_value=[body]):
             enriched, _kind, _origin = _github.resolve_origin('o/r', '123', 4242, 'new')
         self.assertIsNone(enriched)
+
+
+def _issue(number: int, body: str, *, by: str = 'app/github-actions', comments=()) -> dict:
+    """An issue as `gh issue list --json number,author,body,comments` returns it."""
+    return {
+        'number': number,
+        'author': {'login': by},
+        'body': body,
+        'comments': [{'author': {'login': login}, 'body': text} for login, text in comments],
+    }
+
+
+class FindExistingIssueTests(unittest.TestCase):
+    FOOTER = 'Workflow: ops Integration Tests'
+
+    def test_footer_line_in_a_notifier_body_matches(self):
+        issues = [_issue(7, f'Something broke.\n\n{self.FOOTER}\nRun: https://x/runs/1')]
+        self.assertEqual(_notify.find_existing_issue(issues, self.FOOTER), 7)
+
+    def test_footer_line_with_a_crlf_ending_matches(self):
+        issues = [_issue(7, f'Something broke.\r\n\r\n{self.FOOTER}\r\n')]
+        self.assertEqual(_notify.find_existing_issue(issues, self.FOOTER), 7)
+
+    def test_a_name_that_only_starts_with_the_workflow_name_does_not_match(self):
+        issues = [_issue(7, f'{self.FOOTER} (nightly)'), _issue(8, 'Workflow: ops')]
+        self.assertIsNone(_notify.find_existing_issue(issues, self.FOOTER))
+        self.assertIsNone(_notify.find_existing_issue(issues[:1], 'Workflow: ops Integration'))
+
+    def test_footer_in_an_issue_opened_by_someone_else_is_ignored(self):
+        issues = [_issue(7, self.FOOTER, by='mallory'), _issue(8, self.FOOTER)]
+        self.assertEqual(_notify.find_existing_issue(issues, self.FOOTER), 8)
+
+    def test_footer_in_someone_elses_comment_is_ignored(self):
+        issues = [_issue(7, 'Flaky test?', by='alice', comments=[('mallory', self.FOOTER)])]
+        self.assertIsNone(_notify.find_existing_issue(issues, self.FOOTER))
+
+    def test_footer_in_an_enricher_comment_on_a_persons_issue_matches(self):
+        """The enricher can comment on an issue a person opened, footer and all."""
+        issues = [_issue(7, 'Flaky test?', by='alice', comments=[('github-actions', self.FOOTER)])]
+        self.assertEqual(_notify.find_existing_issue(issues, self.FOOTER), 7)
+
+
+class NotifyTests(unittest.TestCase):
+    REPO = 'example/repo'
+    RUN_ID = '28141163589'
+    WORKFLOW = 'ops Integration Tests'
+    RUN_URL = 'https://github.com/example/repo/actions/runs/28141163589'
+
+    def _notify(self, search: Any, created_url: str = '') -> tuple[Any, mock.Mock]:
+        gh_calls = mock.Mock(return_value=mock.Mock(returncode=0, stdout=created_url, stderr=''))
+        with (
+            mock.patch.object(_github, 'search_open_issues', **search) as search_mock,
+            mock.patch.object(_github, 'gh', side_effect=gh_calls),
+            mock.patch.object(_summary, 'write_step_summary'),
+        ):
+            result = _notify.notify(self.REPO, self.RUN_ID, self.WORKFLOW, self.RUN_URL)
+        search_mock.assert_called_once_with(self.REPO, f'Workflow: {self.WORKFLOW}')
+        return result, gh_calls
+
+    def test_comments_on_the_open_issue_for_the_workflow(self):
+        issues = [_issue(2745, f'Old failure.\n\nWorkflow: {self.WORKFLOW}')]
+        result, gh_calls = self._notify({'return_value': issues})
+        self.assertEqual(result, (2745, 'comment'))
+        gh_calls.assert_called_once()
+        args = gh_calls.call_args.args
+        self.assertEqual(args[:5], ('issue', 'comment', '2745', '--repo', self.REPO))
+        body = args[args.index('--body') + 1]
+        self.assertIn(self.RUN_URL, body)
+        self.assertEqual(
+            _markers.find_run_markers([(2745, body)], self.RUN_ID), (None, 'comment', 2745)
+        )
+
+    def test_opens_an_issue_when_there_is_no_open_one(self):
+        result, gh_calls = self._notify(
+            {'return_value': []}, created_url='https://github.com/example/repo/issues/4242\n'
+        )
+        self.assertEqual(result, (4242, 'new'))
+        gh_calls.assert_called_once()
+        args = gh_calls.call_args.args
+        self.assertEqual(args[:4], ('issue', 'create', '--repo', self.REPO))
+        self.assertEqual(
+            args[args.index('--title') + 1], "Scheduled workflow 'ops Integration Tests' failed"
+        )
+        body = args[args.index('--body') + 1]
+        self.assertIn(self.RUN_URL, body)
+        # The issue opened here has to be found by the next run's search, even
+        # if enrichment never rewrites it.
+        new_issue = _issue(4242, body)
+        footer = f'Workflow: {self.WORKFLOW}'
+        self.assertEqual(_notify.find_existing_issue([new_issue], footer), 4242)
+        self.assertEqual(
+            _markers.find_run_markers([(4242, body)], self.RUN_ID), (None, 'new', 4242)
+        )
+
+    def test_opens_an_issue_when_the_search_fails(self):
+        error = subprocess.CalledProcessError(1, ['gh'])
+        result, gh_calls = self._notify(
+            {'side_effect': error}, created_url='https://github.com/example/repo/issues/4243'
+        )
+        self.assertEqual(result, (4243, 'new'))
+        self.assertEqual(gh_calls.call_args.args[:2], ('issue', 'create'))
+
+    def test_search_open_issues_argv(self):
+        gh_calls = mock.Mock(return_value=mock.Mock(returncode=0, stdout='[]', stderr=''))
+        with mock.patch.object(_github, 'gh', side_effect=gh_calls):
+            self.assertEqual(_github.search_open_issues(self.REPO, 'Workflow: CI'), [])
+        args = gh_calls.call_args.args
+        self.assertEqual(args[:2], ('issue', 'list'))
+        self.assertEqual(args[args.index('--state') + 1], 'open')
+        self.assertEqual(args[args.index('--search') + 1], '"Workflow: CI"')
+        # Without the authors, the footer check can't tell whose line it is.
+        self.assertEqual(args[args.index('--json') + 1], 'number,author,body,comments')
+
+    def test_main_sets_the_step_outputs(self):
+        with tempfile.NamedTemporaryFile('w+', suffix='.txt', delete=False) as handle:
+            output_path = handle.name
+        self.addCleanup(os.unlink, output_path)
+        env = {
+            'REPO': self.REPO,
+            'RUN_ID': self.RUN_ID,
+            'WORKFLOW_NAME': self.WORKFLOW,
+            'RUN_URL': self.RUN_URL,
+            'GITHUB_OUTPUT': output_path,
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(_notify, 'notify', return_value=(4242, 'new')) as notify,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(_cli.main(['notify']), 0)
+        notify.assert_called_once_with(
+            repo=self.REPO, run_id=self.RUN_ID, workflow_name=self.WORKFLOW, run_url=self.RUN_URL
+        )
+        with open(output_path, encoding='utf-8') as handle:
+            self.assertEqual(handle.read(), 'issue=4242\norigin=new\n')
+
+
+class SubcommandTests(unittest.TestCase):
+    def test_enrich_runs_the_enricher(self):
+        with mock.patch.object(_cli, 'enrich', return_value=0) as enrich:
+            self.assertEqual(_cli.main(['enrich']), 0)
+        enrich.assert_called_once_with()
+
+    def test_a_subcommand_is_required(self):
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            _cli.main([])
+        self.assertEqual(raised.exception.code, 2)
