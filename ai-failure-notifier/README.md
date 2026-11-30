@@ -4,7 +4,7 @@ Reports a failed scheduled workflow run as a GitHub issue, and then enriches tha
 
 When a scheduled workflow fails, `notify` opens an issue with a generic title and a link to the failing run, or comments on the open issue for the same workflow. `enrich` then picks that placeholder up, reads the failing run's job logs, reduces them to a deterministic failure signature, searches for issues that look like the same failure, and then either comments on the existing one or rewrites the placeholder with a real title, body and labels.
 
-Without an API key `enrich` falls back to a plain notification. That is deliberate: the notification has to work when everything else is broken, so `notify` uses no API key and no LLM, and nothing `enrich` does is allowed to be a hard dependency of it.
+Without an API key `enrich` falls back to a plain notification. That is deliberate: the notification has to work when everything else is broken, so `notify` uses no API key and no model, and nothing `enrich` does is allowed to be a hard dependency of it.
 
 ## Running it
 

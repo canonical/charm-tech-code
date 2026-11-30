@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from typing import Any
 
 from . import _summary
@@ -31,12 +32,18 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     """Run a `gh` subcommand, returning the completed process."""
     # `gh` is deliberately called by name so the runner's PATH resolves it.
     # `args` is constructed in this module and is trusted.
-    return subprocess.run(
+    result = subprocess.run(
         ['gh', *args],  # ruff: ignore[start-process-with-partial-path]
         text=True,
         capture_output=True,
-        check=check,
+        check=False,
     )
+    if check and result.returncode:
+        # The traceback from `CalledProcessError` leaves out the captured
+        # stderr, which is where `gh` says what went wrong.
+        sys.stderr.write(result.stderr)
+        result.check_returncode()
+    return result
 
 
 def gh_json(*args: str) -> Any:
@@ -234,6 +241,8 @@ def search_open_issues(repo: str, phrase: str) -> list[dict[str, Any]]:
             f'"{phrase}"',
             '--json',
             'number,author,body,comments',
+            # There is normally one open issue per workflow. If people's
+            # issues push it out of the 20, the cost is a duplicate issue.
             '--limit',
             '20',
         )

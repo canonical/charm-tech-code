@@ -34,7 +34,7 @@ NOTIFIER_LOGINS = frozenset({'app/github-actions', 'github-actions'})
 
 
 def _by_notifier(item: dict[str, Any]) -> bool:
-    return (item.get('author') or {}).get('login') in NOTIFIER_LOGINS
+    return item['author']['login'] in NOTIFIER_LOGINS
 
 
 def find_existing_issue(issues: list[dict[str, Any]], footer: str) -> int | None:
@@ -46,12 +46,8 @@ def find_existing_issue(issues: list[dict[str, Any]], footer: str) -> int | None
     workflow reported on their issue instead.
     """
     for issue in issues:
-        texts = [issue.get('body') or ''] if _by_notifier(issue) else []
-        texts.extend(
-            comment.get('body') or ''
-            for comment in issue.get('comments') or []
-            if _by_notifier(comment)
-        )
+        texts = [issue['body']] if _by_notifier(issue) else []
+        texts.extend(comment['body'] for comment in issue['comments'] if _by_notifier(comment))
         if any(footer in text.splitlines() for text in texts):
             return issue['number']
     return None
@@ -102,7 +98,6 @@ def notify(repo: str, run_id: str, workflow_name: str, run_url: str) -> tuple[in
 def _write_outputs(outputs: dict[str, str]) -> None:
     """Set the step's outputs, which is how the `enrich` job learns the issue."""
     lines = ''.join(f'{name}={value}\n' for name, value in outputs.items())
-    print(lines, end='')
     path = os.environ.get('GITHUB_OUTPUT')
     if path:
         with open(path, 'a', encoding='utf-8') as f:

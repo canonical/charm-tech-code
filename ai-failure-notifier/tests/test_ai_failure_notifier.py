@@ -2504,7 +2504,9 @@ class NotifyTests(unittest.TestCase):
         self.assertEqual(args[args.index('--json') + 1], 'number,author,body,comments')
 
     def test_main_sets_the_step_outputs(self):
+        # Earlier steps in the job may already have set outputs in this file.
         with tempfile.NamedTemporaryFile('w+', suffix='.txt', delete=False) as handle:
+            handle.write('earlier=1\n')
             output_path = handle.name
         self.addCleanup(os.unlink, output_path)
         env = {
@@ -2517,14 +2519,13 @@ class NotifyTests(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, env, clear=True),
             mock.patch.object(_notify, 'notify', return_value=(4242, 'new')) as notify,
-            contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(_cli.main(['notify']), 0)
         notify.assert_called_once_with(
             repo=self.REPO, run_id=self.RUN_ID, workflow_name=self.WORKFLOW, run_url=self.RUN_URL
         )
         with open(output_path, encoding='utf-8') as handle:
-            self.assertEqual(handle.read(), 'issue=4242\norigin=new\n')
+            self.assertEqual(handle.read(), 'earlier=1\nissue=4242\norigin=new\n')
 
 
 class SubcommandTests(unittest.TestCase):
@@ -2540,3 +2541,24 @@ class SubcommandTests(unittest.TestCase):
         ):
             _cli.main([])
         self.assertEqual(raised.exception.code, 2)
+
+
+class GhTests(unittest.TestCase):
+    def test_a_failed_call_shows_ghs_error(self):
+        failed = subprocess.CompletedProcess(['gh'], 1, stdout='', stderr='issues are disabled\n')
+        with (
+            mock.patch.object(subprocess, 'run', return_value=failed),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            _github.gh('issue', 'create')
+        self.assertEqual(stderr.getvalue(), 'issues are disabled\n')
+
+    def test_an_unchecked_failure_is_returned_quietly(self):
+        failed = subprocess.CompletedProcess(['gh'], 1, stdout='', stderr='not found\n')
+        with (
+            mock.patch.object(subprocess, 'run', return_value=failed),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertIs(_github.gh('api', 'x', check=False), failed)
+        self.assertEqual(stderr.getvalue(), '')
