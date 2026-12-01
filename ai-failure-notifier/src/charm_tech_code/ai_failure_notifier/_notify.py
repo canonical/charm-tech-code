@@ -98,10 +98,8 @@ def notify(repo: str, run_id: str, workflow_name: str, run_url: str) -> tuple[in
 def _write_outputs(outputs: dict[str, str]) -> None:
     """Set the step's outputs, which is how the `enrich` job learns the issue."""
     lines = ''.join(f'{name}={value}\n' for name, value in outputs.items())
-    path = os.environ.get('GITHUB_OUTPUT')
-    if path:
-        with open(path, 'a', encoding='utf-8') as f:
-            f.write(lines)
+    with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+        f.write(lines)
 
 
 def main() -> int:

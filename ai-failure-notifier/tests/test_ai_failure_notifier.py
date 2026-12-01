@@ -2527,6 +2527,21 @@ class NotifyTests(unittest.TestCase):
         with open(output_path, encoding='utf-8') as handle:
             self.assertEqual(handle.read(), 'earlier=1\nissue=4242\norigin=new\n')
 
+    def test_main_fails_without_a_step_output_file(self):
+        # Without the outputs, `enrich` can't tell which issue to rewrite.
+        env = {
+            'REPO': self.REPO,
+            'RUN_ID': self.RUN_ID,
+            'WORKFLOW_NAME': self.WORKFLOW,
+            'RUN_URL': self.RUN_URL,
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(_notify, 'notify', return_value=(4242, 'new')),
+            self.assertRaises(KeyError),
+        ):
+            _cli.main(['notify'])
+
 
 class SubcommandTests(unittest.TestCase):
     def test_enrich_runs_the_enricher(self):
