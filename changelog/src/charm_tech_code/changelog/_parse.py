@@ -31,13 +31,14 @@ Three things that shapes:
 * **There is no compare link.** A release body ends with one; a git log has
   no equivalent, so the caller supplies it (`--compare-url`) if it wants one.
 
-Summaries also get backticks round anything that is plainly code; see
-`code_spans`.
+Summaries also get backticks round anything that is plainly code, and a few
+abbreviations spelled out; see `code_spans` and `spell_out`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+import re
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import NamedTuple
 
 from ._authors import credit_for
@@ -57,6 +58,7 @@ from ._constants import (
     REVERT,
     REVERT_OF_BREAKING_TYPES,
     REVERTS_REGEX,
+    SPELLED_OUT,
     UNKNOWN,
 )
 from ._models import Change
@@ -81,6 +83,31 @@ def _capitalise(summary: str) -> str:
     return summary[0].upper() + summary[1:] if summary else summary
 
 
+def word_regex(word: str) -> re.Pattern[str]:
+    """Match `word` as a word of its own, not as part of a longer name.
+
+    A hyphen counts as part of a name, so `juju` does not match in
+    `juju-http-proxy`, a dot does too, so `deps` does not match in
+    `deps.txt`, and so does a slash, so `juju` does not match in
+    `canonical.com/juju` or `juju/4`.
+    """
+    if word.endswith('.'):
+        return re.compile(rf'(?<![\w./-]){re.escape(word)}')
+    return re.compile(rf'(?<![\w./-]){re.escape(word)}(?![\w/-]|\.\w)')
+
+
+def _outside_code(summary: str, replace: Callable[[str], str]) -> str:
+    """Apply `replace` to the parts of a summary that aren't in backticks."""
+    parts: list[str] = []
+    last = 0
+    for span in CODE_SPAN_REGEX.finditer(summary):
+        parts.append(replace(summary[last : span.start()]))
+        parts.append(span.group())
+        last = span.end()
+    parts.append(replace(summary[last:]))
+    return ''.join(parts)
+
+
 def code_spans(summary: str) -> str:
     """Put backticks round the words in a summary that are code.
 
@@ -88,14 +115,22 @@ def code_spans(summary: str) -> str:
     is left exactly as it is, so a summary someone took care over comes
     through unchanged, and running this twice changes nothing the second time.
     """
-    parts: list[str] = []
-    last = 0
-    for span in CODE_SPAN_REGEX.finditer(summary):
-        parts.append(CODE_WORD_REGEX.sub(r'`\g<0>`', summary[last : span.start()]))
-        parts.append(span.group())
-        last = span.end()
-    parts.append(CODE_WORD_REGEX.sub(r'`\g<0>`', summary[last:]))
-    return ''.join(parts)
+    return _outside_code(summary, lambda text: CODE_WORD_REGEX.sub(r'`\g<0>`', text))
+
+
+def spell_out(summary: str) -> str:
+    """Spell out the abbreviations in `SPELLED_OUT`, outside backticks.
+
+    Run it after `code_spans`, so that an abbreviation that is part of some
+    code, such as `deps()`, is already in backticks and left alone.
+    """
+
+    def replace(text: str) -> str:
+        for short, long in SPELLED_OUT.items():
+            text = word_regex(short).sub(long, text)
+        return text
+
+    return _outside_code(summary, replace)
 
 
 class _Commit(NamedTuple):
@@ -185,7 +220,7 @@ def _parse_commit(record: str, team: Collection[str], repo: str | None) -> _Comm
     return _Commit(
         category=match.group('category').casefold(),
         breaking=match.group('breaking') == '!',
-        description=_capitalise(code_spans(summary)),
+        description=_capitalise(spell_out(code_spans(summary))),
         pr_number=pr_number,
         credit=credit_for(name, email, team),
         reverts=_parse_reverts(body, repo),
