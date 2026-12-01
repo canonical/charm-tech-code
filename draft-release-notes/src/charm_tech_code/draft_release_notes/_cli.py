@@ -21,11 +21,18 @@ reached - no `OPENROUTER_API_KEY`, no `OPENROUTER_MODEL`, or a call that fails
 themselves, and exits successfully. The release must not be blocked by the
 drafting of prose that a human is going to rewrite anyway. The title's
 summary, when asked for with `--title-output`, works the same way.
+
+**A second draft is only ever for comparison.** With `--second-output`, the
+same prompt is sent a second time, alongside the first, and that draft is
+written as a collapsed block for the reviewer to compare the notes with. It
+never stands in for the notes, even when the first draft fails, and when it
+fails or comes back empty the file is written empty.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import pathlib
 import sys
@@ -34,6 +41,7 @@ from collections.abc import Sequence
 from ._draft import (
     commit_digest,
     placeholder,
+    second_draft,
     split_title,
     system_prompt,
     tidy,
@@ -117,15 +125,53 @@ def _build_parser() -> argparse.ArgumentParser:
             'after "X.Y.Z: ". Optional; written whether or not a model was reached.'
         ),
     )
+    parser.add_argument(
+        '--second-output',
+        default=None,
+        metavar='PATH',
+        help=(
+            'Where to write a second draft from the same prompt, as a collapsed '
+            'block for comparison. Optional; written empty when there is no second '
+            'draft.'
+        ),
+    )
     return parser
 
 
-def _write(args: argparse.Namespace, notes: str, summary: str | None, why_no_summary: str) -> None:
-    """Write the notes, and the summary or its placeholder if one was asked for."""
+def _write(
+    args: argparse.Namespace,
+    notes: str,
+    summary: str | None,
+    why_no_summary: str,
+    second: str = '',
+) -> None:
+    """Write the notes, and the summary and the second draft if they were asked for."""
     pathlib.Path(args.output).write_text(notes)
     if args.title_output:
         text = summary or title_placeholder(args.version, why_no_summary)
         pathlib.Path(args.title_output).write_text(text + '\n')
+    if args.second_output:
+        pathlib.Path(args.second_output).write_text(second)
+
+
+def _ask(system: str, user: str, model: str, api_key: str) -> tuple[str, str]:
+    """Return the model's tidied answer and an empty reason, or no answer and why not."""
+    try:
+        answer = tidy(call_openrouter(system, user, model, api_key))
+    except RuntimeError as exc:
+        return '', f'the draft failed ({exc})'
+    if not answer:
+        return '', 'the model answered with nothing'
+    return answer, ''
+
+
+def _second(answer: str, reason: str) -> str:
+    """Return the second draft's block, or nothing if there is no second draft."""
+    summary, notes = split_title(answer)
+    if not notes:
+        print(f'no second draft: {reason or "the model answered with nothing"}.', file=sys.stderr)
+        return ''
+    return second_draft(summary, notes)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -172,22 +218,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         commits=commits,
         newest=args.newest_release,
     )
-    try:
-        answer = tidy(call_openrouter(system, user, model, api_key))
-    except RuntimeError as exc:
-        print(f'the draft failed ({exc}): writing the placeholder body.', file=sys.stderr)
-        reason = f'the draft failed ({exc})'
-        _write(args, placeholder(args.version, reason), None, reason)
-        return 0
+    # The second draft is asked for at the same time as the first, so that it
+    # costs the run no extra time; the first is asked for on this thread.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_ask, system, user, model, api_key) if args.second_output else None
+        answer, reason = _ask(system, user, model, api_key)
+    second = _second(*pending.result()) if pending else ''
 
     summary, notes = split_title(answer)
     if not notes:
-        print('the model answered with nothing: writing the placeholder body.', file=sys.stderr)
-        reason = 'the model answered with nothing'
-        _write(args, placeholder(args.version, reason), summary, reason)
+        reason = reason or 'the model answered with nothing'
+        print(f'{reason}: writing the placeholder body.', file=sys.stderr)
+        _write(args, placeholder(args.version, reason), summary, reason, second)
         return 0
 
-    _write(args, notes + '\n', summary, 'the model did not suggest one')
+    _write(args, notes + '\n', summary, 'the model did not suggest one', second)
     print(
         f'{args.output}: {len(notes)} characters, drafted by {model};'
         f' title {"summary " + repr(summary) if summary else "not suggested"}.',

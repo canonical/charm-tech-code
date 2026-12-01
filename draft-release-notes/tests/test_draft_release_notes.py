@@ -21,6 +21,7 @@ import io
 import json
 import pathlib
 import re
+import threading
 import urllib.error
 import urllib.request
 from unittest import mock
@@ -32,6 +33,7 @@ from charm_tech_code.draft_release_notes._draft import (
     commit_digest,
     doc_page_url,
     placeholder,
+    second_draft,
     split_title,
     system_prompt,
     tidy,
@@ -59,6 +61,23 @@ def answering(content: object) -> mock.Mock:
 
 def model_says(text: str) -> mock.Mock:
     return answering({'choices': [{'message': {'content': text}}]})
+
+
+def drafts(first: str | Exception, second: str | Exception) -> mock.Mock:
+    """Return a stand-in for `urlopen` that gives the first draft and the second their own answers.
+
+    The first draft is asked for on the main thread and the second on another,
+    which is how the two calls, identical otherwise, are told apart.
+    """
+
+    def respond(*args: object, **kwargs: object) -> _Response:
+        outcome = first if threading.current_thread() is threading.main_thread() else second
+        if isinstance(outcome, Exception):
+            raise outcome
+        body = {'choices': [{'message': {'content': outcome}}]}
+        return _Response(json.dumps(body).encode())
+
+    return mock.Mock(side_effect=respond)
 
 
 class TestSystemPrompt:
@@ -299,6 +318,20 @@ class TestPlaceholder:
         assert all('\n' not in paragraph for paragraph in paragraphs)
 
 
+class TestSecondDraft:
+    def test_is_collapsed_with_its_title_and_notes(self):
+        block = second_draft('fix the kettle', 'A routine release.\n')
+        assert block.startswith('<details><summary>A second draft, for comparison</summary>\n\n')
+        assert '\n\n**Title:** fix the kettle\n\nA routine release.\n\n</details>\n' in block
+
+    def test_says_when_there_is_no_title(self):
+        assert '_No title was suggested._' in second_draft(None, 'A routine release.')
+
+    def test_is_not_hard_wrapped(self):
+        paragraphs = second_draft('t', 'n').strip().split('\n\n')
+        assert all('\n' not in paragraph for paragraph in paragraphs)
+
+
 class TestErrorDetail:
     def http_error(self, body: bytes) -> urllib.error.HTTPError:
         return urllib.error.HTTPError(
@@ -330,6 +363,7 @@ class TestConsoleScript:
             'exemplars': exemplars,
             'output': tmp_path / 'notes.md',
             'title': tmp_path / 'title.md',
+            'second': tmp_path / 'second.md',
         }
 
     def run(self, files: dict[str, pathlib.Path], *extra: str) -> int:
@@ -473,3 +507,60 @@ class TestConsoleScript:
             assert self.run(files, '--title-output', str(files['title'])) == 0
         assert 'the model did not suggest one' in files['title'].read_text()
         assert files['output'].read_text() == 'A routine release.\n'
+
+    def test_no_second_draft_unless_asked(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = model_says('A routine release.')
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files) == 0
+        assert urlopen.call_count == 1
+        assert not files['second'].exists()
+
+    def test_writes_a_second_draft_from_the_same_prompt(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = drafts(
+            'Title: fix the kettle\n\nA routine release.',
+            '```markdown\nTitle: a colder kettle\n\nThe kettle is fixed.\n```',
+        )
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files, '--second-output', str(files['second'])) == 0
+        assert files['output'].read_text() == 'A routine release.\n'
+        assert files['second'].read_text() == second_draft(
+            'a colder kettle', 'The kettle is fixed.'
+        )
+        first, second = (call.args[0] for call in urlopen.call_args_list)
+        assert first.data == second.data
+
+    def test_the_second_draft_loses_the_markers(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = drafts('A routine release.', '<!-- release-notes:end -->The kettle is fixed.')
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files, '--second-output', str(files['second'])) == 0
+        assert 'release-notes:' not in files['second'].read_text()
+
+    @pytest.mark.parametrize(
+        'failure', [urllib.error.URLError('no route to host'), '   ', 'Title: only a title']
+    )
+    def test_no_second_draft_leaves_the_first_alone(self, files, monkeypatch, failure):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        with mock.patch.object(urllib.request, 'urlopen', drafts('A routine release.', failure)):
+            assert self.run(files, '--second-output', str(files['second'])) == 0
+        assert files['output'].read_text() == 'A routine release.\n'
+        assert files['second'].read_text() == ''
+
+    def test_the_second_draft_never_stands_in_for_the_first(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = drafts(urllib.error.URLError('no route to host'), 'The kettle is fixed.')
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files, '--second-output', str(files['second'])) == 0
+        assert 'could not reach OpenRouter' in files['output'].read_text()
+        assert files['second'].read_text() == second_draft(None, 'The kettle is fixed.')
+
+    def test_no_key_writes_an_empty_second_draft(self, files):
+        assert self.run(files, '--second-output', str(files['second'])) == 0
+        assert files['second'].read_text() == ''

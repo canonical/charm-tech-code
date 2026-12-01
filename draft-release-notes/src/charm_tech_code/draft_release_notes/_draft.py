@@ -210,6 +210,30 @@ def title_placeholder(version: str, reason: str) -> str:
     )
 
 
+def second_draft(summary: str | None, notes: str) -> str:
+    """Return a second draft as a collapsed block, for the reviewer to compare with the first.
+
+    One draft can't say whether something in it is how the prompt makes every
+    draft come out or how this one happened to: the same prompt run again can.
+    The block is meant for the release pull request's description, outside the
+    markers, so it goes no further than the reviewer.
+    """
+    title = f'**Title:** {summary}' if summary else '_No title was suggested._'
+    return (
+        '<details><summary>A second draft, for comparison</summary>\n'
+        '\n'
+        'The same prompt, run again. It is not part of the release: compare it with'
+        ' the notes above to tell what every draft does from what one draft happened'
+        ' to do.\n'
+        '\n'
+        f'{title}\n'
+        '\n'
+        f'{notes.strip()}\n'
+        '\n'
+        '</details>\n'
+    )
+
+
 def placeholder(version: str, reason: str) -> str:
     """Return the body to use when there is no draft: a note asking for one.
 
