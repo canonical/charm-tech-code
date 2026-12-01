@@ -225,7 +225,8 @@ def second_draft(summary: str | None, notes: str) -> str:
         '\n'
         'The same prompt, run again. It is not part of the release: something in both'
         ' drafts probably comes from the prompt, and something in only one is more'
-        ' likely to be how that draft happened to come out.\n'
+        ' likely to be how that draft happened to come out. Its **Unsure:** notes'
+        " don't need resolving.\n"
         '\n'
         f'{title}\n'
         '\n'

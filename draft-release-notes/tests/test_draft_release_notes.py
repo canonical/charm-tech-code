@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
 import pathlib
@@ -54,6 +55,13 @@ class _Response(io.BytesIO):
     """Stands in for what `urlopen` returns: a readable context manager."""
 
 
+class _Dropped(_Response):
+    """A response whose connection drops partway through the body."""
+
+    def read(self, *args: object) -> bytes:
+        raise http.client.IncompleteRead(b'{"choi')
+
+
 def answering(content: object) -> mock.Mock:
     """Return a stand-in for `urlopen` whose response body is `content`, as JSON."""
     return mock.Mock(return_value=_Response(json.dumps(content).encode()))
@@ -63,18 +71,23 @@ def model_says(text: str) -> mock.Mock:
     return answering({'choices': [{'message': {'content': text}}]})
 
 
-def drafts(first: str | bytes | Exception, second: str | bytes | Exception) -> mock.Mock:
+def drafts(
+    first: str | bytes | Exception | _Response, second: str | bytes | Exception | _Response
+) -> mock.Mock:
     """Return a stand-in for `urlopen` that gives the first draft and the second their own answers.
 
     The first draft is asked for on the main thread and the second on another,
     which is how the two calls, identical otherwise, are told apart. A `str` is
-    the model's answer, and `bytes` are the whole response body.
+    the model's answer, `bytes` are the whole response body, and a `_Response`
+    is the response itself.
     """
 
     def respond(*args: object, **kwargs: object) -> _Response:
         outcome = first if threading.current_thread() is threading.main_thread() else second
         if isinstance(outcome, Exception):
             raise outcome
+        if isinstance(outcome, _Response):
+            return outcome
         if isinstance(outcome, bytes):
             return _Response(outcome)
         body = {'choices': [{'message': {'content': outcome}}]}
@@ -169,6 +182,9 @@ def commits_log(*commits: tuple[str, str, list[str]]) -> str:
         for subject, body, files in commits
     )
 
+
+# What OpenRouter sends when the model spent its tokens on reasoning.
+NULL_ANSWER = {'choices': [{'message': {'content': None}}]}
 
 DOCS = 'https://example.com/docs/latest'
 
@@ -476,6 +492,32 @@ class TestConsoleScript:
             assert self.run(files) == 0
         assert 'the response was not JSON' in files['output'].read_text()
 
+    def test_a_dropped_connection_writes_the_placeholder(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = mock.Mock(return_value=_Dropped())
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files) == 0
+        assert 'the connection to OpenRouter failed' in files['output'].read_text()
+
+    def test_a_null_answer_writes_the_placeholder(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        with mock.patch.object(urllib.request, 'urlopen', answering(NULL_ANSWER)):
+            assert self.run(files) == 0
+        assert 'the model answered with no text' in files['output'].read_text()
+
+    def test_only_a_title_writes_the_placeholder_and_says_so(self, files, monkeypatch, capsys):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        with mock.patch.object(urllib.request, 'urlopen', model_says('Title: only a title')):
+            assert self.run(files, '--title-output', str(files['title'])) == 0
+        assert 'the model answered with only a title' in files['output'].read_text()
+        assert files['title'].read_text() == 'only a title\n'
+        assert 'the model answered with only a title: writing the placeholder' in (
+            capsys.readouterr().err
+        )
+
     def test_an_empty_answer_writes_the_placeholder(self, files, monkeypatch):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
@@ -553,21 +595,29 @@ class TestConsoleScript:
         assert 'release-notes:' not in files['second'].read_text()
 
     @pytest.mark.parametrize(
-        'failure',
+        ('failure', 'logged'),
         [
-            urllib.error.URLError('no route to host'),
-            b'<html>the proxy says no</html>',
-            '   ',
-            'Title: only a title',
+            (urllib.error.URLError('no route to host'), 'could not reach OpenRouter'),
+            (b'<html>the proxy says no</html>', 'the response was not JSON'),
+            (_Dropped(), 'the connection to OpenRouter failed'),
+            (json.dumps(NULL_ANSWER).encode(), 'the model answered with no text'),
+            # Nothing in `call_openrouter` expects this, so it isn't turned
+            # into a RuntimeError there.
+            (LookupError('something odd'), 'the draft failed unexpectedly'),
+            ('   ', 'the model answered with nothing'),
+            ('Title: only a title', 'the model answered with only a title'),
         ],
     )
-    def test_no_second_draft_leaves_the_first_alone(self, files, monkeypatch, failure):
+    def test_no_second_draft_leaves_the_first_alone(
+        self, files, monkeypatch, capsys, failure, logged
+    ):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
         with mock.patch.object(urllib.request, 'urlopen', drafts('A routine release.', failure)):
             assert self.run(files, '--second-output', str(files['second'])) == 0
         assert files['output'].read_text() == 'A routine release.\n'
         assert files['second'].read_text() == ''
+        assert re.search(f'no second draft: .*{re.escape(logged)}', capsys.readouterr().err)
 
     def test_the_second_draft_never_stands_in_for_the_first(self, files, monkeypatch):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')

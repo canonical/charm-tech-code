@@ -155,23 +155,30 @@ def _write(
 
 
 def _ask(system: str, user: str, model: str, api_key: str) -> tuple[str, str]:
-    """Return the model's tidied answer and an empty reason, or no answer and why not."""
+    """Return the model's tidied answer, and why it has no notes (empty if it has some)."""
     try:
         answer = tidy(call_openrouter(system, user, model, api_key))
     except RuntimeError as exc:
         return '', f'the draft failed ({exc})'
     if not answer:
         return '', 'the model answered with nothing'
+    if not split_title(answer)[1]:
+        return answer, 'the model answered with only a title'
     return answer, ''
 
 
-def _second(answer: str, reason: str) -> str:
+def _second(pending: concurrent.futures.Future[tuple[str, str]]) -> str:
     """Return the second draft's block, or nothing if there is no second draft."""
-    summary, notes = split_title(answer)
-    if not notes:
-        print(f'no second draft: {reason or "the model answered with nothing"}.', file=sys.stderr)
+    # Nothing a human needs comes from the second draft, so nothing that goes
+    # wrong with it, even unexpectedly, may fail the run.
+    try:
+        answer, reason = pending.result()
+    except Exception as exc:
+        answer, reason = '', f'the draft failed unexpectedly ({exc!r})'
+    if reason:
+        print(f'no second draft: {reason}.', file=sys.stderr)
         return ''
-    return second_draft(summary, notes)
+    return second_draft(*split_title(answer))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -224,11 +231,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(_ask, system, user, model, api_key) if args.second_output else None
         answer, reason = _ask(system, user, model, api_key)
-    second = _second(*pending.result()) if pending else ''
+    second = _second(pending) if pending else ''
 
     summary, notes = split_title(answer)
-    if not notes:
-        reason = reason or 'the model answered with nothing'
+    if reason:
         print(f'{reason}: writing the placeholder body.', file=sys.stderr)
         _write(args, placeholder(args.version, reason), summary, reason, second)
         return 0
