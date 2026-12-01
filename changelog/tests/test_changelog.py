@@ -58,7 +58,7 @@ from charm_tech_code.changelog._format import (
     format_release_notes,
 )
 from charm_tech_code.changelog._models import Change
-from charm_tech_code.changelog._parse import code_spans, parse_git_log
+from charm_tech_code.changelog._parse import code_spans, parse_git_log, spell_out
 from charm_tech_code.changelog._title import title_suggestions
 from charm_tech_code.changelog._version import MINOR, PATCH, infer_bump_size, next_version
 
@@ -889,6 +889,50 @@ class TestCodeSpans:
         assert change.description == 'Fix: `ops.hookcmds` returns all the data'
 
 
+class TestSpellOut:
+    """Abbreviations a title can keep but a changelog line spells out."""
+
+    @pytest.mark.parametrize(
+        ('summary', 'expected'),
+        [
+            ('fix small issues in K8s tutorial', 'fix small issues in Kubernetes tutorial'),
+            ('fix the k8s tutorial', 'fix the Kubernetes tutorial'),
+            ('update example charm deps', 'update example charm dependencies'),
+            ('pin a dep', 'pin a dependency'),
+            ('link guides, e.g. the how-to', 'link guides, for example the how-to'),
+            ('K8s charms, e.g. the example', 'Kubernetes charms, for example the example'),
+        ],
+    )
+    def test_an_abbreviation_is_spelled_out(self, summary: str, expected: str):
+        assert spell_out(summary) == expected
+
+    @pytest.mark.parametrize(
+        'summary',
+        [
+            'tidy `pebble` and `k8s` imports',
+            'drop the `deps()` helper',
+            'support MicroK8s',
+            'add the juju-k8s preset',
+            'read deps.txt',
+            'link to example.com/k8s',
+            'mention k8s/charm',
+            'say what that is, i.e. the store',
+        ],
+    )
+    def test_words_are_left_alone(self, summary: str):
+        assert spell_out(summary) == summary
+
+    def test_a_changelog_line_spells_out_abbreviations(self):
+        log = git_log((FOCAL, 'docs: fix small issues in K8s tutorial (#1)', ''))
+        [change] = parse_git_log(log, team=OPERATOR_TEAM)['docs']
+        assert change.description == 'Fix small issues in Kubernetes tutorial'
+
+    def test_code_is_not_spelled_out(self):
+        log = git_log((FOCAL, 'fix: drop deps() helper (#1)', ''))
+        [change] = parse_git_log(log, team=OPERATOR_TEAM)['fix']
+        assert change.description == 'Drop `deps()` helper'
+
+
 class TestTitleSuggestions:
     def test_a_title_with_nothing_to_suggest_gets_nothing(self):
         assert title_suggestions('fix: keep the check level when a layer omits it (#2872)') == []
@@ -903,16 +947,22 @@ class TestTitleSuggestions:
         ]
 
     @pytest.mark.parametrize(
-        ('title', 'expected'),
+        'title',
         [
-            ('docs: fix small issues in K8s tutorial', 'Write "Kubernetes" rather than "K8s".'),
-            ('docs: fix the k8s tutorial', 'Write "Kubernetes" rather than "k8s".'),
-            ('docs: update example charm deps', 'Write "dependencies" rather than "deps".'),
-            ('docs: link guides, e.g. the how-to', 'Write "for example" rather than "e.g.".'),
+            'docs: fix small issues in K8s tutorial',
+            'docs: fix the k8s tutorial',
+            'docs: update example charm deps',
+            'docs: link guides, e.g. the how-to',
         ],
     )
-    def test_an_abbreviation_is_spelled_out(self, title: str, expected: str):
-        assert title_suggestions(title) == [expected]
+    def test_an_abbreviation_the_changelog_spells_out_is_left_alone(self, title: str):
+        # Room in a title is short, and the changelog line spells these out.
+        assert title_suggestions(title) == []
+
+    def test_i_e_is_suggested_for_rephrasing(self):
+        assert title_suggestions('docs: name the store, i.e. Charmhub') == [
+            'Rephrase to avoid "i.e.".'
+        ]
 
     def test_code_is_not_also_checked_as_prose(self):
         assert title_suggestions('fix: drop deps() helper') == ['Put code in backticks: `deps()`.']
@@ -942,12 +992,13 @@ class TestTitleSuggestions:
 
     def test_the_command_prints_one_suggestion_per_line(self):
         out = io.StringIO()
-        title = 'docs: update advice about uv.lock and example charm deps'
+        title = 'docs: update advice about uv.lock and jubilant'
         with mock.patch('sys.stdin', io.StringIO(title)), contextlib.redirect_stdout(out):
             assert _cli.main(['suggest-title']) == 0
-        assert out.getvalue() == (
-            'Put code in backticks: `uv.lock`.\nWrite "dependencies" rather than "deps".\n'
-        )
+        [backticks, product] = out.getvalue().splitlines()
+        assert backticks == 'Put code in backticks: `uv.lock`.'
+        assert product.startswith('Write "Jubilant" with a capital')
+        assert out.getvalue().endswith('\n')
 
 
 class TestAuthorCredit:
@@ -1047,7 +1098,7 @@ class TestRevert:
             Change('Treat remote unit zero as a real unit', 2454, '@sidecar-sid')
         ]
         assert categories['docs'] == [
-            Change('Tidy the small snags in the K8s tutorial', 2540, 'Bundle Ojoy'),
+            Change('Tidy the small snags in the Kubernetes tutorial', 2540, 'Bundle Ojoy'),
             Change('Link to the Ubuntu Code of Conduct instead of copying it', 2564),
             Change('Say what to call a charm with no workload', 2496, 'Hook Hooligan'),
         ]

@@ -28,22 +28,13 @@ should show them, not fail on them.
 
 from __future__ import annotations
 
-import re
-
 from ._constants import CODE_SPAN_REGEX, COMMIT_SUBJECT_REGEX, PR_SUFFIX_REGEX
-from ._parse import code_spans
+from ._parse import code_spans, word_regex
 
-# Abbreviations to spell out, and what to spell them out as. Each is matched
-# as a whole word, outside backticks, so `k8s` in a package name in
-# backticks is left alone.
-ABBREVIATIONS: dict[str, str] = {
-    'K8s': 'Kubernetes',
-    'k8s': 'Kubernetes',
-    'deps': 'dependencies',
-    'dep': 'dependency',
-    'e.g.': 'for example',
-    'i.e.': 'that is',
-}
+# Abbreviations to rephrase without, which the changelog can't spell out by
+# swapping in a replacement. The ones it can are in `SPELLED_OUT`, and are
+# left in the title, where room is short.
+REPHRASE: tuple[str, ...] = ('i.e.',)
 
 # Product names, as they are written in prose. A lower-case one outside
 # backticks is most likely the product rather than the package or the
@@ -60,17 +51,8 @@ PRODUCT_NAMES: tuple[str, ...] = (
 
 
 def _words(text: str, word: str) -> bool:
-    """Whether `word` is in `text` as a word of its own, not part of a longer name.
-
-    A hyphen counts as part of a name, so `juju` does not match in
-    `juju-http-proxy`, a dot does too, so `deps` does not match in
-    `deps.txt`, and so does a slash, so `juju` does not match in
-    `canonical.com/juju` or `juju/4`.
-    """
-    pattern = rf'(?<![\w./-]){re.escape(word)}(?![\w/-]|\.\w)'
-    if word.endswith('.'):
-        pattern = rf'(?<![\w./-]){re.escape(word)}'
-    return re.search(pattern, text) is not None
+    """Whether `word` is in `text` as a word of its own; see `word_regex`."""
+    return word_regex(word).search(text) is not None
 
 
 def title_suggestions(title: str) -> list[str]:
@@ -99,9 +81,9 @@ def title_suggestions(title: str) -> list[str]:
         names = [span for span in CODE_SPAN_REGEX.findall(wrapped) if span not in before]
         suggestions.append(f'Put code in backticks: {", ".join(names)}.')
 
-    for short, long in ABBREVIATIONS.items():
-        if _words(prose, short):
-            suggestions.append(f'Write "{long}" rather than "{short}".')
+    suggestions.extend(
+        f'Rephrase to avoid "{short}".' for short in REPHRASE if _words(prose, short)
+    )
 
     for name in PRODUCT_NAMES:
         lower = name.lower()

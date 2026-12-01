@@ -51,6 +51,7 @@ And the rules it doesn't show:
 * **A security advisory's merge is left out.** GitHub titles the commit that merges an advisory's private fork "Merge commit from fork". The fix in it has already gone out in a security release with its own hand-written entry, so listing it again (and crediting whoever pressed the button) would only be something to delete by hand.
 * **A batch of cherry-picks is broken back out.** A maintenance branch usually takes its fixes from `main` as one squash-merged pull request, which leaves one subject in the git log. Given that pull request's own commits (`--backports`, a JSON file the caller fetches, since a squash keeps none of them), the entry becomes a sentence ("Cherry-picked recent fixes from main into the 2.23-maintenance branch (#2789), including:") followed by a list of the changes, each with the pull request it was first merged in. A cherry-pick is told apart by the `(#N)` its subject still carries; the commits that adjust the batch have none and are left out, and it takes two cherry-picks to make a batch.
 * **Code gets backticks.** A name with a leading underscore (`_CharmSpec`, `__init__`), an exception or warning class (`RelationNotFoundError`), anything followed by a call's parentheses (`load_config()`), a dotted name (`ops.hookcmds`, `CheckLevel.UNSET`, `uv.lock`) and a CONSTANT_CASE name with an underscore (`JUJU_VERSION`) is put in backticks, since PR titles often leave them out and a bare `__init__` renders as bold. Text already in backticks is left alone. A summary that starts with a name keeps its case, since the backtick comes first.
+* **Abbreviations are spelled out.** "K8s" and "k8s" become "Kubernetes", "deps" becomes "dependencies", and "e.g." becomes "for example", outside backticks. A PR title is short on room and a changelog line isn't, so the title can keep the short form.
 
 ## Using it
 
@@ -109,7 +110,7 @@ The two that print `key=value` lines are for appending to `$GITHUB_OUTPUT`. On f
 printf '%s' "$PR_TITLE" | changelog suggest-title
 ```
 
-A squash-merged pull request's title becomes the changelog line, so `suggest-title` reads a title and prints a suggestion per line for what a reviewer of the changelog would likely change: code that isn't in backticks, an abbreviation to spell out ("K8s", "deps", "e.g."), or a product name in lower case ("jubilant"). Each is a heuristic, so it always exits 0 and prints nothing when it has nothing to say. Show the suggestions to the author rather than failing a check on them.
+A squash-merged pull request's title becomes the changelog line, so `suggest-title` reads a title and prints a suggestion per line for what a reviewer of the changelog would likely change: code that isn't in backticks, an "i.e." to rephrase (the changelog spells out "K8s", "deps" and "e.g." itself), or a product name in lower case ("jubilant"). Each is a heuristic, so it always exits 0 and prints nothing when it has nothing to say. Show the suggestions to the author rather than failing a check on them.
 
 ## Developing
 

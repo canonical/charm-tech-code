@@ -164,6 +164,20 @@ CODE_WORD_REGEX = re.compile(
 # A span already in backticks, which `code_spans` steps over.
 CODE_SPAN_REGEX = re.compile(r'`[^`]*`')
 
+# Abbreviations that a changelog line spells out, and what it spells them out
+# as. A pull request title is short on room and a changelog line isn't, so the
+# title can keep the short form. Each is matched as a whole word, outside
+# backticks, so `k8s` in a package name in backticks is left alone; see
+# `_parse.spell_out`. "i.e." isn't here because "that is" usually needs a
+# comma after it, so it can't simply be swapped in.
+SPELLED_OUT: dict[str, str] = {
+    'K8s': 'Kubernetes',
+    'k8s': 'Kubernetes',
+    'deps': 'dependencies',
+    'dep': 'dependency',
+    'e.g.': 'for example',
+}
+
 # What GitHub's "Revert" button writes into the body of the revert pull
 # request: ``Reverts canonical/operator#2538``. It names the *pull request*
 # rather than a commit, which is the robust key under squash merging, since
