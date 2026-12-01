@@ -213,8 +213,9 @@ def title_placeholder(version: str, reason: str) -> str:
 def second_draft(summary: str | None, notes: str) -> str:
     """Return a second draft as a collapsed block, for the reviewer to compare with the first.
 
-    One draft can't say whether something in it is how the prompt makes every
-    draft come out or how this one happened to: the same prompt run again can.
+    With one draft, there's no telling whether something in it comes from the
+    prompt or from how this draft happened to come out. Something in both
+    drafts probably comes from the prompt.
     The block is meant for the release pull request's description, outside the
     markers, so it goes no further than the reviewer.
     """
@@ -222,9 +223,9 @@ def second_draft(summary: str | None, notes: str) -> str:
     return (
         '<details><summary>A second draft, for comparison</summary>\n'
         '\n'
-        'The same prompt, run again. It is not part of the release: compare it with'
-        ' the notes above to tell what every draft does from what one draft happened'
-        ' to do.\n'
+        'The same prompt, run again. It is not part of the release: something in both'
+        ' drafts probably comes from the prompt, and something in only one is more'
+        ' likely to be how that draft happened to come out.\n'
         '\n'
         f'{title}\n'
         '\n'

@@ -63,17 +63,20 @@ def model_says(text: str) -> mock.Mock:
     return answering({'choices': [{'message': {'content': text}}]})
 
 
-def drafts(first: str | Exception, second: str | Exception) -> mock.Mock:
+def drafts(first: str | bytes | Exception, second: str | bytes | Exception) -> mock.Mock:
     """Return a stand-in for `urlopen` that gives the first draft and the second their own answers.
 
     The first draft is asked for on the main thread and the second on another,
-    which is how the two calls, identical otherwise, are told apart.
+    which is how the two calls, identical otherwise, are told apart. A `str` is
+    the model's answer, and `bytes` are the whole response body.
     """
 
     def respond(*args: object, **kwargs: object) -> _Response:
         outcome = first if threading.current_thread() is threading.main_thread() else second
         if isinstance(outcome, Exception):
             raise outcome
+        if isinstance(outcome, bytes):
+            return _Response(outcome)
         body = {'choices': [{'message': {'content': outcome}}]}
         return _Response(json.dumps(body).encode())
 
@@ -465,6 +468,14 @@ class TestConsoleScript:
             assert self.run(files) == 0
         assert 'unexpected response shape' in files['output'].read_text()
 
+    def test_a_response_that_is_not_json_writes_the_placeholder(self, files, monkeypatch):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        urlopen = mock.Mock(return_value=_Response(b'<html>the proxy says no</html>'))
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files) == 0
+        assert 'the response was not JSON' in files['output'].read_text()
+
     def test_an_empty_answer_writes_the_placeholder(self, files, monkeypatch):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
@@ -542,7 +553,13 @@ class TestConsoleScript:
         assert 'release-notes:' not in files['second'].read_text()
 
     @pytest.mark.parametrize(
-        'failure', [urllib.error.URLError('no route to host'), '   ', 'Title: only a title']
+        'failure',
+        [
+            urllib.error.URLError('no route to host'),
+            b'<html>the proxy says no</html>',
+            '   ',
+            'Title: only a title',
+        ],
     )
     def test_no_second_draft_leaves_the_first_alone(self, files, monkeypatch, failure):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')

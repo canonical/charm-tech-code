@@ -218,8 +218,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         commits=commits,
         newest=args.newest_release,
     )
-    # The second draft is asked for at the same time as the first, so that it
-    # costs the run no extra time; the first is asked for on this thread.
+    # The second draft is asked for at the same time as the first, so that the
+    # run takes about as long as it would for one; the first is asked for on
+    # this thread.
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         pending = pool.submit(_ask, system, user, model, api_key) if args.second_output else None
         answer, reason = _ask(system, user, model, api_key)

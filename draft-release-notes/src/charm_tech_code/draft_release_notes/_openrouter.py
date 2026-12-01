@@ -62,6 +62,9 @@ def call_openrouter(system: str, user: str, model: str, api_key: str) -> str:
         raise RuntimeError(f'{exc} - {error_detail(exc)}') from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise RuntimeError(f'could not reach OpenRouter: {exc}') from exc
+    except ValueError as exc:
+        # A 200 whose body isn't JSON, such as a proxy's error page.
+        raise RuntimeError(f'the response was not JSON: {exc}') from exc
     try:
         return body['choices'][0]['message']['content']
     except (KeyError, IndexError, TypeError) as exc:
