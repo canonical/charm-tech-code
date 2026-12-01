@@ -63,6 +63,7 @@ from charm_tech_code.changelog._format import (
 )
 from charm_tech_code.changelog._models import Change
 from charm_tech_code.changelog._parse import code_spans, parse_git_log, spell_out
+from charm_tech_code.changelog._title import title_suggestions
 from charm_tech_code.changelog._version import MINOR, PATCH, infer_bump_size, next_version
 
 # The team that maintains the repository the fixtures come from: emails,
@@ -955,6 +956,74 @@ class TestSpellOut:
         log = git_log((FOCAL, 'fix: drop deps() helper (#1)', ''))
         [change] = parse_git_log(log, team=OPERATOR_TEAM)['fix']
         assert change.description == 'Drop `deps()` helper'
+
+
+class TestTitleSuggestions:
+    def test_a_title_with_nothing_to_suggest_gets_nothing(self):
+        assert title_suggestions('fix: keep the check level when a layer omits it (#2872)') == []
+
+    def test_a_title_that_is_not_conventional_gets_nothing(self):
+        # Whether the type is right is another check's job.
+        assert title_suggestions('Fix ops.hookcmds') == []
+
+    def test_code_is_suggested_for_backticks(self):
+        assert title_suggestions('fix: use CheckLevel.UNSET in `testing.CheckInfo`') == [
+            'Put code in backticks: `CheckLevel.UNSET`.'
+        ]
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'docs: fix small issues in K8s tutorial',
+            'docs: fix the k8s tutorial',
+            'docs: update example charm deps',
+            'docs: link guides, e.g. the how-to',
+        ],
+    )
+    def test_an_abbreviation_the_changelog_spells_out_is_left_alone(self, title: str):
+        # Room in a title is short, and the changelog line spells these out.
+        assert title_suggestions(title) == []
+
+    def test_i_e_is_suggested_for_rephrasing(self):
+        assert title_suggestions('docs: name the store, i.e. Charmhub') == [
+            'Rephrase to avoid "i.e.".'
+        ]
+
+    def test_code_is_not_also_checked_as_prose(self):
+        assert title_suggestions('fix: drop deps() helper') == ['Put code in backticks: `deps()`.']
+
+    def test_a_product_name_in_lower_case_is_suggested(self):
+        [suggestion] = title_suggestions('docs: fix the jubilant module name')
+        assert suggestion.startswith('Write "Jubilant" with a capital')
+
+    def test_a_product_name_later_in_the_summary_is_still_suggested(self):
+        [suggestion] = title_suggestions('fix: jubilant timeouts when juju is slow')
+        assert suggestion.startswith('Write "Juju" with a capital')
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'feat: model juju-*-proxy model configs',
+            'docs: move docs to canonical.com/juju/docs/ops',
+            'ci: ignore juju/4 timeouts',
+            'chore: tidy `pebble` and `k8s` imports',
+            'docs: use the Pebble and Juju names',
+            # The changelog line capitalises the first letter anyway.
+            'fix: jubilant wait timeout',
+        ],
+    )
+    def test_names_and_abbreviations_inside_other_things_are_left_alone(self, title: str):
+        assert title_suggestions(title) == []
+
+    def test_the_command_prints_one_suggestion_per_line(self):
+        out = io.StringIO()
+        title = 'docs: update advice about uv.lock and jubilant'
+        with mock.patch('sys.stdin', io.StringIO(title)), contextlib.redirect_stdout(out):
+            assert _cli.main(['suggest-title']) == 0
+        [backticks, product] = out.getvalue().splitlines()
+        assert backticks == 'Put code in backticks: `uv.lock`.'
+        assert product.startswith('Write "Jubilant" with a capital')
+        assert out.getvalue().endswith('\n')
 
 
 class TestAuthorCredit:
