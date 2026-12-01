@@ -104,14 +104,6 @@ changelog release-title --version "$VERSION" < pr-description.md
 
 The two that print `key=value` lines are for appending to `$GITHUB_OUTPUT`. On failure they print nothing on stdout and exit non-zero, so a failed step cannot half-write it.
 
-## Suggestions for a pull request title
-
-```shell
-printf '%s' "$PR_TITLE" | changelog suggest-title
-```
-
-A squash-merged pull request's title becomes the changelog line, so `suggest-title` reads a title and prints a suggestion per line for what a reviewer of the changelog would likely change: code that isn't in backticks, an "i.e." to rephrase (the changelog spells out "K8s", "deps" and "e.g." itself), or a product name in lower case ("jubilant"). Each is a heuristic, so it always exits 0 and prints nothing when it has nothing to say. Show the suggestions to the author rather than failing a check on them.
-
 ## Developing
 
 ```shell
