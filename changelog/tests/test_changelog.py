@@ -58,7 +58,7 @@ from charm_tech_code.changelog._format import (
     format_release_notes,
 )
 from charm_tech_code.changelog._models import Change
-from charm_tech_code.changelog._parse import code_spans, parse_git_log
+from charm_tech_code.changelog._parse import code_spans, parse_git_log, spell_out
 from charm_tech_code.changelog._version import MINOR, PATCH, infer_bump_size, next_version
 
 # The team that maintains the repository the fixtures come from: emails,
@@ -84,8 +84,8 @@ OPERATOR_TEAM = (
     '49699333+charm-tech-testbot[bot]@users.noreply.github.com',
 )
 
-#: The repository every fixture here comes from, and so the one the
-#: pull-request links are built against.
+# The repository every fixture here comes from, and so the one the
+# pull-request links are built against.
 REPO = 'canonical/operator'
 
 FOCAL = ('Focal Fossa', 'focal.fossa@canonical.com')
@@ -225,8 +225,8 @@ OPERATOR_REVERT_RANGE_LOG = git_log(*OPERATOR_REVERT_RANGE_COMMITS)
 class TestWholeRelease:
     """The 3.8.2 fixture, end to end."""
 
-    #: A git log carries no compare link, so a caller that wants one supplies
-    #: it. This is what `changelog release-notes --compare-url` takes.
+    # A git log carries no compare link, so a caller that wants one supplies
+    # it. This is what `changelog release-notes --compare-url` takes.
     compare_url = 'https://github.com/canonical/operator/compare/3.8.1...3.8.2'
 
     @pytest.fixture
@@ -364,8 +364,8 @@ class TestWholeRelease:
 class TestBreakingChange:
     """A `!` moves an entry into its own category, keeping its real type."""
 
-    #: Supplied by the caller, the way `--compare-url` does: see
-    #: `TestWholeRelease`.
+    # Supplied by the caller, the way `--compare-url` does: see
+    # `TestWholeRelease`.
     compare_url = 'https://github.com/canonical/operator/compare/3.7.1...3.8.0'
 
     @pytest.fixture
@@ -832,6 +832,23 @@ class TestCodeSpans:
             ('a DeprecationWarning for it', 'a `DeprecationWarning` for it'),
             ('call load_config() first', 'call `load_config()` first'),
             ('read ops._private.yaml', 'read `ops._private.yaml`'),
+            # Dotted names and constants, which 3.10.0's titles left bare
+            # and its review wrapped by hand.
+            (
+                'drop typing.cast where narrowing can do the work',
+                'drop `typing.cast` where narrowing can do the work',
+            ),
+            ('ops.hookcmds returns all the data', '`ops.hookcmds` returns all the data'),
+            (
+                'use CheckLevel.UNSET in testing.CheckInfo',
+                'use `CheckLevel.UNSET` in `testing.CheckInfo`',
+            ),
+            ('update advice about uv.lock', 'update advice about `uv.lock`'),
+            ('refactor test_charm.py', 'refactor `test_charm.py`'),
+            ('use pytest_jubilant.Juju', 'use `pytest_jubilant.Juju`'),
+            ('fix pre-commit.yaml', 'fix `pre-commit.yaml`'),
+            ('a public event in ops.testing.', 'a public event in `ops.testing`.'),
+            ('drop unused MODEL_SETTINGS', 'drop unused `MODEL_SETTINGS`'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):
@@ -840,8 +857,13 @@ class TestCodeSpans:
     @pytest.mark.parametrize(
         'summary',
         [
-            'drop typing.cast where narrowing can do the work',
             'raise an Error when the kettle boils',
+            'encode dropped counts per OTLP/JSON',
+            'link to the docs, e.g. the how-to guides',
+            'replace links by canonical.com/juju',
+            'switch to https://documentation.ubuntu.com/ops',
+            'mention someone@example.com',
+            'upgrade the K8s tutorial to api-demo-server 3.0.0',
             'support Python 3.14 (the new one)',
             'record trace data with opentelemetry-sdk 1.45',
             'detect Pydantic dataclasses from before 2.11',
@@ -858,6 +880,56 @@ class TestCodeSpans:
     def test_running_it_twice_changes_nothing(self):
         once = code_spans("treat an _Abort(0) from the charm's __init__ as ModelError")
         assert code_spans(once) == once
+
+    def test_a_name_that_starts_a_summary_is_not_capitalised(self):
+        # 3.10.0's changelog had "Fix: Ops.hookcmds returns all the data".
+        log = git_log((FOCAL, 'fix!: ops.hookcmds returns all the data (#1)', ''))
+        [change] = parse_git_log(log, team=OPERATOR_TEAM)['breaking']
+        assert change.description == 'Fix: `ops.hookcmds` returns all the data'
+
+
+class TestSpellOut:
+    """Abbreviations a title can keep but a changelog line spells out."""
+
+    @pytest.mark.parametrize(
+        ('summary', 'expected'),
+        [
+            ('fix small issues in K8s tutorial', 'fix small issues in Kubernetes tutorial'),
+            ('fix the k8s tutorial', 'fix the Kubernetes tutorial'),
+            ('update example charm deps', 'update example charm dependencies'),
+            ('pin a dep', 'pin a dependency'),
+            ('link guides, e.g. the how-to', 'link guides, for example the how-to'),
+            ('K8s charms, e.g. the example', 'Kubernetes charms, for example the example'),
+        ],
+    )
+    def test_an_abbreviation_is_spelled_out(self, summary: str, expected: str):
+        assert spell_out(summary) == expected
+
+    @pytest.mark.parametrize(
+        'summary',
+        [
+            'tidy `pebble` and `k8s` imports',
+            'drop the `deps()` helper',
+            'support MicroK8s',
+            'add the juju-k8s preset',
+            'read deps.txt',
+            'link to example.com/k8s',
+            'mention k8s/charm',
+            'say what that is, i.e. the store',
+        ],
+    )
+    def test_words_are_left_alone(self, summary: str):
+        assert spell_out(summary) == summary
+
+    def test_a_changelog_line_spells_out_abbreviations(self):
+        log = git_log((FOCAL, 'docs: fix small issues in K8s tutorial (#1)', ''))
+        [change] = parse_git_log(log, team=OPERATOR_TEAM)['docs']
+        assert change.description == 'Fix small issues in Kubernetes tutorial'
+
+    def test_code_is_not_spelled_out(self):
+        log = git_log((FOCAL, 'fix: drop deps() helper (#1)', ''))
+        [change] = parse_git_log(log, team=OPERATOR_TEAM)['fix']
+        assert change.description == 'Drop `deps()` helper'
 
 
 class TestAuthorCredit:
@@ -957,7 +1029,7 @@ class TestRevert:
             Change('Treat remote unit zero as a real unit', 2454, '@sidecar-sid')
         ]
         assert categories['docs'] == [
-            Change('Tidy the small snags in the K8s tutorial', 2540, 'Bundle Ojoy'),
+            Change('Tidy the small snags in the Kubernetes tutorial', 2540, 'Bundle Ojoy'),
             Change('Link to the Ubuntu Code of Conduct instead of copying it', 2564),
             Change('Say what to call a charm with no workload', 2496, 'Hook Hooligan'),
         ]

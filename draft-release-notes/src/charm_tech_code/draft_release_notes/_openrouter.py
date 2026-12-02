@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -62,10 +63,22 @@ def call_openrouter(system: str, user: str, model: str, api_key: str) -> str:
         raise RuntimeError(f'{exc} - {error_detail(exc)}') from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise RuntimeError(f'could not reach OpenRouter: {exc}') from exc
+    except (OSError, http.client.HTTPException) as exc:
+        # The connection dropped after it was made, such as partway through
+        # the response, which urllib doesn't wrap in a URLError.
+        raise RuntimeError(f'the connection to OpenRouter failed: {exc!r}') from exc
+    except ValueError as exc:
+        # A 200 whose body isn't JSON, such as a proxy's error page.
+        raise RuntimeError(f'the response was not JSON: {exc}') from exc
     try:
-        return body['choices'][0]['message']['content']
+        content = body['choices'][0]['message']['content']
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f'unexpected response shape: {json.dumps(body)[:500]}') from exc
+    # A null when the model spent its tokens on reasoning, or answered with a
+    # tool call instead.
+    if not isinstance(content, str):
+        raise RuntimeError(f'the model answered with no text: {json.dumps(body)[:500]}')
+    return content
 
 
 def error_detail(exc: urllib.error.HTTPError) -> str:

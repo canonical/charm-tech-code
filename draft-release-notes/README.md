@@ -15,7 +15,8 @@ uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#subdi
     --changelog changes-entry.md --exemplars exemplars.md \
     --compare-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...$VERSION" \
     --commits commits.txt --docs-url https://canonical.com/juju/docs/ops/latest \
-    --output release-notes.md --title-output release-title.md
+    --output release-notes.md --title-output release-title.md \
+    --second-output second-draft.md
 ```
 
 `--changelog` is this release's entry, as `changelog changes-entry` prints it. `--title-output` is optional: where to write a one-line summary for the release's title, the part after `X.Y.Z: `, which the model gives as a `Title:` line ahead of the notes. Like the notes, it is always written, as a placeholder when there is no model or the model did not suggest one. `--exemplars` is optional: the bodies of a few past releases whose notes are worth writing like, which is the only thing a repository chooses for itself. The key and the model come from the environment, as `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`.
@@ -45,6 +46,8 @@ for module in (ops, ops.pebble, ops.testing):
     ]
     print(f'{module.__name__}: {", ".join(sorted(names))}')
 ```
+
+`--second-output` is optional: where to write a second draft, from the same prompt and the same model, asked for at the same time as the first so that the run takes about as long as it would for one (although it costs twice as much). With one draft, there's no telling whether something in it comes from the prompt or from how that draft happened to come out; something in both drafts probably comes from the prompt. It is written as a collapsed `<details>` block, to go in the release pull request's description below the notes and outside the markers, so that it reaches the reviewer and nobody else. It is only ever for comparison: it never stands in for the notes, even when the first draft fails, and when it fails or comes back empty the file is written empty, so the block disappears rather than asking for anything.
 
 `canonical/operator`'s `.github/workflows/propose-release.yaml` is the calling side, including how it fetches the exemplars and wraps the notes and the summary in the `release-notes` and `release-title` markers that the `changelog` package's `release-body` and `release-title` read them back out of.
 
