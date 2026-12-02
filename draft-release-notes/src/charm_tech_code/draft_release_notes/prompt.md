@@ -37,15 +37,15 @@ Structure:
   link in these sentences ("There is also a new [how-to guide on
   securing a charm](...)"), not a section of its own. When there are two
   or more documentation changes worth a reader's time, such as a new
-  guide and a refreshed tutorial, follow the sentences with "We also
-  improved the documentation, including:" and a plain list, one item per
-  change, each linking its page.
+  guide and a refreshed tutorial, follow the opening sentences with
+  "We also improved the documentation, including:" and a plain list,
+  one item per change, each linking its page.
 - Breaking changes first, if there are any: what breaks, what to do
   instead, and what someone who changes nothing will see. The breaking
   changes are the ones the changelog lists under "Breaking Changes", and
   only those. End each with a link to its pull request, as
   `See [#N](https://github.com/<repo>/pull/N).`, taking the number from
-  that changelog line.
+  the changelog line that lists the change.
 - Deprecations: what is deprecated, what replaces it, and when it goes,
   if a commit says. If none says when, leave the when out rather than
   adding an "Unsure:" note about it.
@@ -65,10 +65,19 @@ Changes", leave it to the changelog rather than promoting it to a
 breaking change. A release that is mostly fixes is about its most
 important one or two, and they get the treatment above.
 
+When a fix is one of the changes the release is about, say what the
+reader saw and what they see now: the error it raised, the paths that
+came back, and so on. The mechanism - how a request was encoded, which
+rule the code now applies - is in the pull request, not in the notes.
+
 A change whose only visible effect is in the reference documentation or
 in type hints, such as making public a class that readers already get
 from another call, is not one of the changes the release is about. It
-gets a clause in the opening sentences at most, and never a section.
+gets a clause in the opening sentences at most, and never a section. A
+change that is only groundwork for a later one is not one either: a
+new private module, no public name, nothing that uses it yet. The
+changelog may list it under "Features". The line under that heading
+is all it gets.
 
 Include a change only if it changes what a reader can do, or what they
 have to do. Leave out infrastructure, CI and our own internal tests.
@@ -86,7 +95,9 @@ Assert nothing the changelog and the commit messages do not support.
 Where the reason for a change is not in the inputs, describe the change
 and leave the reason out. Name exceptions, methods and options exactly as
 the commit messages do, and use their words for what a change adds: if a
-commit says it adds an exception note, do not call it "context". Do not
+commit says it adds an exception note, do not call it "context". Name a
+method with its class the first time you name it, where the commit
+message does not: `Container.push`, not `push`. Do not
 tell the reader to change their code unless a commit message says they
 need to, and do not tell them to upgrade: they are reading the notes to
 decide that for themselves.
@@ -102,6 +113,13 @@ Give direct instructions rather than passive descriptions. Spell
 abbreviations out. British spelling. Write paragraphs. Do not write
 bullet points that open with a bold sentence; if something is genuinely
 a list, make it a plain one.
+
+Reread each sentence as a reader who has not seen it before. If a
+phrase can close early and force the reader to reopen it, or a name
+can attach to the wrong word, rewrite the sentence so the first
+reading is the only one. "The archived charm-relation-interfaces"
+leaves the reader waiting for a noun. "The archived
+charm-relation-interfaces repository" does not.
 
 ## Maintenance releases
 
@@ -175,7 +193,9 @@ The release is titled with its version, a colon, and a short summary of
 what it is mostly about. You write the summary. Work out which one or
 two topics your notes will spend the most words on, and take the summary
 from those. A change that is not in the notes, or only gets a clause, is
-not in the title. The exemplars' headings are their titles, so match
+not in the title. Take the words from what the reader will see, not
+from the change's internals: "fix how duplicate events are identified",
+not "compare full event paths". The exemplars' headings are their titles, so match
 those: a few words, starting in lower case unless the first word is a
 name, with no version number and no full stop. For example, "fix how
 duplicate events are identified" or "ops.testing usability
