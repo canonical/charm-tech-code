@@ -38,17 +38,21 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import email.message
 import io
 import json
 import pathlib
+import urllib.error
 from unittest import mock
 
 import pytest
 
 from charm_tech_code.changelog import _cli
+from charm_tech_code.changelog._authors import credit_for
 from charm_tech_code.changelog._constants import (
     CATEGORIES,
     CATEGORY_HEADINGS,
+    CHARM_TECH_TEAM,
     GIT_LOG_FORMAT,
     MINOR_BUMP_CATEGORIES,
 )
@@ -999,6 +1003,211 @@ class TestAuthorCredit:
         # over-credits, which is visible in the draft release and takes one
         # edit; the other way round, a contributor is silently left out.
         assert self.parse(FOCAL, team=()) == [Change('Polish the runes', 1, 'Focal Fossa')]
+
+
+class TestLoginCredit:
+    """A pull request author's login, when the caller looked it up, decides the credit."""
+
+    def parse(self, author: tuple[str, str], logins: dict[int, str]) -> list[Change]:
+        log = git_log((author, 'fix: polish the runes (#1)', ''))
+        return parse_git_log(log, team=OPERATOR_TEAM, logins=logins)['fix']
+
+    def test_a_contributor_with_a_real_address_is_credited_by_login(self):
+        # 3.10.0 credited two contributors by name, because they commit from
+        # a real address, and both had to be changed to a handle by hand.
+        assert self.parse(BUNDLE, {1: 'bundle-ojoy'}) == [
+            Change('Polish the runes', 1, '@bundle-ojoy')
+        ]
+
+    def test_the_login_wins_over_the_no_reply_address(self):
+        assert self.parse(DUCKY, {1: 'ducky'}) == [Change('Polish the runes', 1, '@ducky')]
+
+    def test_a_team_member_is_matched_by_login(self):
+        # Matched case-insensitively, and whatever address the commit has.
+        assert self.parse(BUNDLE, {1: 'Focal-Fossa'}) == [Change('Polish the runes', 1)]
+
+    def test_a_change_with_no_login_falls_back_to_the_commit(self):
+        assert self.parse(BUNDLE, {2: 'someone-else'}) == [
+            Change('Polish the runes', 1, 'Bundle Ojoy')
+        ]
+
+    def test_a_cherry_pick_in_a_batch_is_credited_by_login_too(self):
+        log = git_log((FOCAL, 'fix: cherry-pick fixes into the 2.23 branch (#10)', ''))
+        backports = {
+            10: [
+                (*BUNDLE, 'fix: mend the runes (#3)'),
+                (*BUNDLE, 'fix: polish the runes (#4)'),
+            ]
+        }
+        [batch] = parse_git_log(
+            log, team=OPERATOR_TEAM, backports=backports, logins={3: 'bundle-ojoy'}
+        )['fix']
+        assert [change.credit for change in batch.includes] == ['@bundle-ojoy', 'Bundle Ojoy']
+
+    def test_a_login_does_not_take_a_team_member_off_the_team(self):
+        # The commit's address says Focal is on the team, whatever opened the
+        # pull request.
+        assert self.parse(FOCAL, {1: 'bundle-ojoy'}) == [Change('Polish the runes', 1)]
+
+    @pytest.mark.parametrize(
+        ('name', 'email', 'login'),
+        [
+            ('Dima Tisnek', 'dima.tisnek@canonical.com', 'dimaqq'),
+            ('Tiexin Guo', 'tiexin.guo@canonical.com', 'IronCore864'),
+            ('Dima Tisnek', 'dimaqq@example.com', 'dimaqq'),
+            ('Tiexin Guo', 'tiexin@example.com', 'IronCore864'),
+            ('Ben Hoyt', 'ben.hoyt+prints-charming-bot@canonical.com', 'prints-charming-bot'),
+        ],
+    )
+    def test_former_members_and_bots_are_not_credited_by_login(
+        self, name: str, email: str, login: str
+    ):
+        # Uses the real team, because ranges still being released from carry
+        # commits from people who have left it.
+        assert credit_for(name, email, CHARM_TECH_TEAM, login=login) is None
+
+
+class TestGitHubLoginsOption:
+    LOG = git_log(
+        (FOCAL, 'fix: mend the runes (#1)', ''),
+        (BUNDLE, 'fix: polish the runes (#2)', ''),
+    )
+
+    def run(self, argv: list[str], fetch: mock.Mock, log: str | None = None) -> tuple[int, str]:
+        out = io.StringIO()
+        with (
+            mock.patch('sys.stdin', io.StringIO(self.LOG if log is None else log)),
+            mock.patch.object(_cli, '_fetch_logins', fetch),
+            contextlib.redirect_stdout(out),
+        ):
+            code = _cli.main(argv)
+        return code, out.getvalue()
+
+    def test_the_logins_are_looked_up_for_every_pull_request(self):
+        fetch = mock.Mock(return_value={2: 'bundle-ojoy'})
+        code, out = self.run(['release-notes', '--repo', REPO, '--github-logins'], fetch)
+        assert code == 0
+        fetch.assert_called_once_with(REPO, {1, 2})
+        assert '* Polish the runes by @bundle-ojoy in #2\n' in out
+
+    def test_the_logins_are_looked_up_for_the_pull_requests_in_a_batch(self, tmp_path):
+        path = tmp_path / 'backports.json'
+        name, email = BUNDLE
+        subjects = ['fix: mend the runes (#3)', 'fix: polish the runes (#4)']
+        path.write_text(
+            json.dumps({
+                '10': [{'name': name, 'email': email, 'subject': subject} for subject in subjects]
+            })
+        )
+        log = git_log((FOCAL, 'fix: cherry-pick fixes into the 2.23 branch (#10)', ''))
+        fetch = mock.Mock(return_value={3: 'bundle-ojoy'})
+        argv = [
+            'changes-entry',
+            '--repo',
+            REPO,
+            '--tag',
+            '2.23.6',
+            '--backports',
+            str(path),
+            '--github-logins',
+        ]
+        code, out = self.run(argv, fetch, log=log)
+        assert code == 0
+        fetch.assert_called_once_with(REPO, {3, 4, 10})
+        assert (
+            f'* Mend the runes by @bundle-ojoy ([#3](https://github.com/{REPO}/pull/3))\n' in out
+        )
+        assert (
+            f'* Polish the runes by Bundle Ojoy ([#4](https://github.com/{REPO}/pull/4))\n' in out
+        )
+
+    def test_without_the_option_nothing_is_looked_up(self):
+        fetch = mock.Mock()
+        code, out = self.run(['release-notes', '--repo', REPO], fetch)
+        assert code == 0
+        fetch.assert_not_called()
+        assert '* Polish the runes by Bundle Ojoy in #2\n' in out
+
+    def test_the_option_needs_a_repository(self):
+        fetch = mock.Mock()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, _ = self.run(['release-notes', '--github-logins'], fetch)
+        assert code == 2
+        assert '--github-logins needs --repo' in err.getvalue()
+        fetch.assert_not_called()
+
+
+class TestFetchLogins:
+    def response(self, body: bytes) -> mock.MagicMock:
+        response = mock.MagicMock()
+        response.__enter__.return_value = io.BytesIO(body)
+        return response
+
+    def test_each_author_is_read_from_the_pull_request(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv('GH_TOKEN', 'sekrit')
+        urlopen = mock.Mock(
+            side_effect=[
+                self.response(b'{"user": {"login": "ducky"}}'),
+                self.response(b'{"user": {"login": "bundle-ojoy"}}'),
+            ]
+        )
+        with mock.patch('urllib.request.urlopen', urlopen):
+            assert _cli._fetch_logins(REPO, [7, 3]) == {3: 'ducky', 7: 'bundle-ojoy'}
+        request = urlopen.call_args_list[0].args[0]
+        assert request.full_url == f'https://api.github.com/repos/{REPO}/pulls/3'
+        assert request.get_header('Authorization') == 'Bearer sekrit'
+
+    def test_a_failed_lookup_is_reported_and_skipped(self):
+        urlopen = mock.Mock(
+            side_effect=[OSError('rate limited'), self.response(b'{"user": {"login": "ducky"}}')]
+        )
+        err = io.StringIO()
+        with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
+            assert _cli._fetch_logins(REPO, [1, 2]) == {2: 'ducky'}
+        assert "couldn't look up the author of #1" in err.getvalue()
+
+    @pytest.mark.parametrize(
+        ('code', 'headers', 'reason'),
+        [
+            (403, {'X-RateLimit-Remaining': '0'}, 'rate limited'),
+            (429, {}, 'rate limited'),
+            (401, {}, 'the token was rejected'),
+        ],
+    )
+    def test_a_failure_every_lookup_would_repeat_stops_the_lookups(
+        self, code: int, headers: dict[str, str], reason: str
+    ):
+        error = urllib.error.HTTPError(
+            f'https://api.github.com/repos/{REPO}/pulls/2',
+            code,
+            'nope',
+            email.message.Message(),
+            None,
+        )
+        for name, value in headers.items():
+            error.headers[name] = value
+        urlopen = mock.Mock(side_effect=[self.response(b'{"user": {"login": "ducky"}}'), error])
+        err = io.StringIO()
+        with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
+            assert _cli._fetch_logins(REPO, [1, 2, 3, 4]) == {1: 'ducky'}
+        assert urlopen.call_count == 2
+        assert err.getvalue().count('\n') == 1
+        assert f'at #2 ({reason}), so the remaining 3 are credited' in err.getvalue()
+
+    def test_a_forbidden_lookup_with_requests_left_is_skipped(self):
+        error = urllib.error.HTTPError(
+            f'https://api.github.com/repos/{REPO}/pulls/1',
+            403,
+            'nope',
+            email.message.Message(),
+            None,
+        )
+        urlopen = mock.Mock(side_effect=[error, self.response(b'{"user": {"login": "ducky"}}')])
+        err = io.StringIO()
+        with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
+            assert _cli._fetch_logins(REPO, [1, 2]) == {2: 'ducky'}
+        assert "couldn't look up the author of #1" in err.getvalue()
 
 
 class TestRevert:
