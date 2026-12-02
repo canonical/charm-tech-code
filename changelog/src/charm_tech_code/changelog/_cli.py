@@ -38,6 +38,7 @@ import os
 import pathlib
 import sys
 import textwrap
+import urllib.error
 import urllib.request
 from collections.abc import Iterable, Sequence
 
@@ -138,7 +139,9 @@ def _fetch_logins(repo: str, numbers: Iterable[int]) -> dict[int, str]:
     API needs no more than the token a workflow already has. A failure for
     one pull request is reported and skipped, so that it is credited from
     its commit as it would have been without the lookup, rather than
-    stopping the release.
+    stopping the release. A failure that every later request would repeat,
+    a rate limit or a rejected token, stops the lookups instead, with one
+    line for all the pull requests left, rather than one line each.
     """
     headers = {
         'Accept': 'application/vnd.github+json',
@@ -148,7 +151,8 @@ def _fetch_logins(repo: str, numbers: Iterable[int]) -> dict[int, str]:
     if token:
         headers['Authorization'] = f'Bearer {token}'
     logins: dict[int, str] = {}
-    for number in sorted(set(numbers)):
+    remaining = sorted(set(numbers))
+    for index, number in enumerate(remaining):
         # The URL is a literal https endpoint, with only the repository and
         # number filled in, not a caller-controlled scheme.
         request = urllib.request.Request(
@@ -161,12 +165,37 @@ def _fetch_logins(repo: str, numbers: Iterable[int]) -> dict[int, str]:
             with opened as response:
                 logins[number] = json.load(response)['user']['login']
         except (OSError, ValueError, KeyError, TypeError) as exc:
+            reason = _stops_every_lookup(exc)
+            if reason is not None:
+                left = len(remaining) - index
+                print(
+                    f'changelog: stopped looking up pull request authors at #{number} '
+                    f'({reason}), so the remaining {left} are credited from their commits',
+                    file=sys.stderr,
+                )
+                break
             print(
                 f"changelog: couldn't look up the author of #{number}, so it is credited "
                 f'from the commit: {exc}',
                 file=sys.stderr,
             )
     return logins
+
+
+def _stops_every_lookup(exc: Exception) -> str | None:
+    """Why every later lookup would fail as this one did, or None if only this one would.
+
+    A 401 is a token GitHub rejects, and a 429, or a 403 with no requests
+    left, is the rate limit: neither changes from one pull request to the
+    next. Anything else, such as a 404 for one number or a timeout, might.
+    """
+    if not isinstance(exc, urllib.error.HTTPError):
+        return None
+    if exc.code == 401:
+        return 'the token was rejected'
+    if exc.code == 429 or (exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') == '0'):
+        return 'rate limited'
+    return None
 
 
 def _pr_numbers(categories: dict[str, list[Change]]) -> set[int]:

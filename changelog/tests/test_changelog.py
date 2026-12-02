@@ -38,9 +38,11 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import email.message
 import io
 import json
 import pathlib
+import urllib.error
 from unittest import mock
 
 import pytest
@@ -999,10 +1001,10 @@ class TestGitHubLoginsOption:
         (BUNDLE, 'fix: polish the runes (#2)', ''),
     )
 
-    def run(self, argv: list[str], fetch: mock.Mock) -> tuple[int, str]:
+    def run(self, argv: list[str], fetch: mock.Mock, log: str | None = None) -> tuple[int, str]:
         out = io.StringIO()
         with (
-            mock.patch('sys.stdin', io.StringIO(self.LOG)),
+            mock.patch('sys.stdin', io.StringIO(self.LOG if log is None else log)),
             mock.patch.object(_cli, '_fetch_logins', fetch),
             contextlib.redirect_stdout(out),
         ):
@@ -1015,6 +1017,37 @@ class TestGitHubLoginsOption:
         assert code == 0
         fetch.assert_called_once_with(REPO, {1, 2})
         assert '* Polish the runes by @bundle-ojoy in #2\n' in out
+
+    def test_the_logins_are_looked_up_for_the_pull_requests_in_a_batch(self, tmp_path):
+        path = tmp_path / 'backports.json'
+        name, email = BUNDLE
+        subjects = ['fix: mend the runes (#3)', 'fix: polish the runes (#4)']
+        path.write_text(
+            json.dumps({
+                '10': [{'name': name, 'email': email, 'subject': subject} for subject in subjects]
+            })
+        )
+        log = git_log((FOCAL, 'fix: cherry-pick fixes into the 2.23 branch (#10)', ''))
+        fetch = mock.Mock(return_value={3: 'bundle-ojoy'})
+        argv = [
+            'changes-entry',
+            '--repo',
+            REPO,
+            '--tag',
+            '2.23.6',
+            '--backports',
+            str(path),
+            '--github-logins',
+        ]
+        code, out = self.run(argv, fetch, log=log)
+        assert code == 0
+        fetch.assert_called_once_with(REPO, {3, 4, 10})
+        assert (
+            f'* Mend the runes by @bundle-ojoy ([#3](https://github.com/{REPO}/pull/3))\n' in out
+        )
+        assert (
+            f'* Polish the runes by Bundle Ojoy ([#4](https://github.com/{REPO}/pull/4))\n' in out
+        )
 
     def test_without_the_option_nothing_is_looked_up(self):
         fetch = mock.Mock()
@@ -1057,6 +1090,48 @@ class TestFetchLogins:
         urlopen = mock.Mock(
             side_effect=[OSError('rate limited'), self.response(b'{"user": {"login": "ducky"}}')]
         )
+        err = io.StringIO()
+        with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
+            assert _cli._fetch_logins(REPO, [1, 2]) == {2: 'ducky'}
+        assert "couldn't look up the author of #1" in err.getvalue()
+
+    @pytest.mark.parametrize(
+        ('code', 'headers', 'reason'),
+        [
+            (403, {'X-RateLimit-Remaining': '0'}, 'rate limited'),
+            (429, {}, 'rate limited'),
+            (401, {}, 'the token was rejected'),
+        ],
+    )
+    def test_a_failure_every_lookup_would_repeat_stops_the_lookups(
+        self, code: int, headers: dict[str, str], reason: str
+    ):
+        error = urllib.error.HTTPError(
+            f'https://api.github.com/repos/{REPO}/pulls/2',
+            code,
+            'nope',
+            email.message.Message(),
+            None,
+        )
+        for name, value in headers.items():
+            error.headers[name] = value
+        urlopen = mock.Mock(side_effect=[self.response(b'{"user": {"login": "ducky"}}'), error])
+        err = io.StringIO()
+        with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
+            assert _cli._fetch_logins(REPO, [1, 2, 3, 4]) == {1: 'ducky'}
+        assert urlopen.call_count == 2
+        assert err.getvalue().count('\n') == 1
+        assert f'at #2 ({reason}), so the remaining 3 are credited' in err.getvalue()
+
+    def test_a_forbidden_lookup_with_requests_left_is_skipped(self):
+        error = urllib.error.HTTPError(
+            f'https://api.github.com/repos/{REPO}/pulls/1',
+            403,
+            'nope',
+            email.message.Message(),
+            None,
+        )
+        urlopen = mock.Mock(side_effect=[error, self.response(b'{"user": {"login": "ducky"}}')])
         err = io.StringIO()
         with mock.patch('urllib.request.urlopen', urlopen), contextlib.redirect_stderr(err):
             assert _cli._fetch_logins(REPO, [1, 2]) == {2: 'ducky'}

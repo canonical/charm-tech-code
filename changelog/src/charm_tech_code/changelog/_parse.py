@@ -274,9 +274,10 @@ def parse_git_log(
             the changes it brought in under it; see `_backported`.
         logins: The GitHub login of each pull request's author, by
             pull-request number. A git log has no logins, so these are the
-            caller's to fetch. Where there is one, the change is credited by
-            it (or not credited, for a team member) rather than by what the
-            commit's name and email give. See `_authors.credit_for`.
+            caller's to fetch. A change whose pull request has a login is
+            credited by that login (or not credited, for a team member)
+            rather than by what the commit's name and email give. See
+            `_authors.credit_for`.
 
     Returns:
         A dict of category to `Change` list, in the order they are rendered

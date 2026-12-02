@@ -23,8 +23,8 @@ stranger does. They are credited by name when nothing better is known.
 **The pull request's author is the best answer, when there is one.** A git
 log only has a name and an email, and an author who commits from a real
 address has no handle anyone can derive from them. The pull request a
-commit came from does know its author's login, so a caller who has looked
-that up passes it in, and it wins over anything the log says.
+commit came from knows its author's login. That login is the caller's to
+fetch and pass in, and it wins over anything the log says.
 """
 
 from __future__ import annotations
@@ -76,10 +76,10 @@ def credit_for(
             release and takes one edit, while crediting nobody is invisible
             until a contributor notices.
         login: The GitHub login of the author of the pull request the commit
-            came from, if the caller looked it up. When given, it decides who
-            is credited, and `name` is not consulted. A commit whose `email`
-            belongs to one of `team` is still not credited, so a login can
-            add a credit but never take a team member off the team.
+            came from, if the caller looked it up. When given, the credit is
+            `@<login>`, or `None` if `login` is one of `team`, and `name` is
+            not consulted. The credit is also `None` if the commit's `email`
+            belongs to one of `team`, whatever `login` is.
 
     Returns:
         `@handle` when there is a login or a handle can be recovered from the
