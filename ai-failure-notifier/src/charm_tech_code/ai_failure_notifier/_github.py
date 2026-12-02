@@ -229,24 +229,21 @@ def search_open_issues(repo: str, phrase: str) -> list[dict[str, Any]]:
     itself: searching for "Workflow: ops" also finds "workflow ops Integration
     Tests". Check each result for the exact text before relying on it.
     """
-    return (
-        gh_json(
-            'issue',
-            'list',
-            '--repo',
-            repo,
-            '--state',
-            'open',
-            '--search',
-            f'"{phrase}"',
-            '--json',
-            'number,author,body,comments',
-            # There is normally one open issue per workflow. If people's
-            # issues push it out of the 20, the cost is a duplicate issue.
-            '--limit',
-            '20',
-        )
-        or []
+    return gh_json(
+        'issue',
+        'list',
+        '--repo',
+        repo,
+        '--state',
+        'open',
+        '--search',
+        f'"{phrase}"',
+        '--json',
+        'number,author,body,comments',
+        # There is normally one open issue per workflow. If people's
+        # issues push it out of the 20, the cost is a duplicate issue.
+        '--limit',
+        '20',
     )
 
 

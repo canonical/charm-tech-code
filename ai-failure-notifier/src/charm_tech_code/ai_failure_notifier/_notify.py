@@ -106,7 +106,7 @@ def main() -> int:
     """Run `notify` with its inputs from the environment, and set the step outputs."""
     issue, origin = notify(
         repo=os.environ['REPO'],
-        run_id=str(os.environ['RUN_ID']),
+        run_id=os.environ['RUN_ID'],
         workflow_name=os.environ['WORKFLOW_NAME'],
         run_url=os.environ['RUN_URL'],
     )
