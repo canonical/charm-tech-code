@@ -29,6 +29,25 @@ git log --reverse --no-merges --name-only --format='%x1e%s%x1f%b%x1f' "$PREVIOUS
 
 The commits the changelog leaves out (`chore`, and a security advisory's merge) are dropped, `ci` and `test` commits keep only their subject and files, and trailers go. With `--docs-url`, a page under `--docs-dir` (`docs` unless you say otherwise) that a commit changed is passed to the model with its published address, so that a new how-to is linked rather than left as a question for the reviewer. `docs/howto/brew.md` is taken to be published at `<docs-url>/howto/brew/`, which is how sites built with the Canonical Sphinx Stack serve pages.
 
+`--public-api` is optional too: a text file of what the package exports at this release, such as each public module's `__all__`, which the model treats as fact. Commit messages often name a class by the module it was written in rather than where a charm imports it from, and without this the model can only guess or ask. For `ops`, a script like this writes it:
+
+```python
+import ops, ops.pebble, ops.testing
+
+for module in (ops, ops.pebble, ops.testing):
+    # ops.pebble has no __all__, so fall back to the names whose
+    # __module__ is this module.
+    names = getattr(module, '__all__', None) or [
+        n
+        for n in dir(module)
+        if not n.startswith('_')
+        and getattr(getattr(module, n), '__module__', None) == module.__name__
+    ]
+    print(f'{module.__name__}: {", ".join(sorted(names))}')
+```
+
+Run the script where the package's extras are installed, against the branch being released.
+
 `--second-output` is optional: where to write a second draft, from the same prompt and the same model, asked for at the same time as the first so that the run takes about as long as it would for one (although it costs twice as much). With one draft, there's no telling whether something in it comes from the prompt or from how that draft happened to come out; something in both drafts probably comes from the prompt. It is written as a collapsed `<details>` block, to go in the release pull request's description below the notes and outside the markers, so that it reaches the reviewer and nobody else. It is only ever for comparison: it never stands in for the notes, even when the first draft fails, and when it fails or comes back empty the file is written empty, so the block disappears rather than asking for anything.
 
 `canonical/operator`'s `.github/workflows/propose-release.yaml` is the calling side, including how it fetches the exemplars and wraps the notes and the summary in the `release-notes` and `release-title` markers that the `changelog` package's `release-body` and `release-title` read them back out of.
