@@ -169,7 +169,7 @@ def resolve_origin(
     That is what keeps the read-your-writes hazard out of this script. The
     notifier stamps its marker moments before this job runs, and GitHub's
     issue *search* index lags, so a marker that has not been indexed yet
-    reads as "no notifier marker found" and main() opens a second issue for a
+    reads as "no notifier marker found" and `enrich` opens a second issue for a
     run that already has one. A number passed directly through the workflow
     cannot be stale.
 

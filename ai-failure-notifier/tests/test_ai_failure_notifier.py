@@ -1057,7 +1057,7 @@ class SchemaValidationTests(unittest.TestCase):
 
 
 class MainFlowTests(unittest.TestCase):
-    """Exercises main()'s branching with gh and OpenRouter mocked out --
+    """Exercises `enrich`'s branching with gh and OpenRouter mocked out --
     No live gh or OpenRouter calls happen in this test.
     """
 
@@ -1943,9 +1943,9 @@ class StepSummaryTests(unittest.TestCase):
 
 
 class MainDegradationTests(unittest.TestCase):
-    """main() degrades through its own fallbacks when a gh search fails.
+    """`enrich` degrades through its own fallbacks when a gh search fails.
 
-    Without these, a search failure raises out of main(), kills the enrich
+    Without these, a search failure raises out of `enrich`, kills the enrich
     job, and hands every run to the workflow-level plain-fallback -- so
     enrichment silently never happens and the job still looks healthy.
     """
