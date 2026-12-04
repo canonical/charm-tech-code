@@ -853,6 +853,22 @@ class TestCodeSpans:
             ('fix pre-commit.yaml', 'fix `pre-commit.yaml`'),
             ('a public event in ops.testing.', 'a public event in `ops.testing`.'),
             ('drop unused MODEL_SETTINGS', 'drop unused `MODEL_SETTINGS`'),
+            # Paths, snake_case names and hook tools, which 3.10.1's titles
+            # left bare and its review wrapped by hand.
+            (
+                'move Pebble layer combining into ops/_private/pebble_layers.py',
+                'move Pebble layer combining into `ops/_private/pebble_layers.py`',
+            ),
+            ('lint docs/custom_conf.py too', 'lint `docs/custom_conf.py` too'),
+            ('lint .github/workflows/ci.yaml', 'lint `.github/workflows/ci.yaml`'),
+            ('reject trailing input in parse_rfc3339', 'reject trailing input in `parse_rfc3339`'),
+            ('skip symlinks in push_path', 'skip symlinks in `push_path`'),
+            (
+                'allow network-get for container-scoped endpoints',
+                'allow `network-get` for container-scoped endpoints',
+            ),
+            ('produce the YAML in relation-set', 'produce the YAML in `relation-set`'),
+            ('use secret-info-get', 'use `secret-info-get`'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):
@@ -872,6 +888,11 @@ class TestCodeSpans:
             'record trace data with opentelemetry-sdk 1.45',
             'detect Pydantic dataclasses from before 2.11',
             'let charms set `on` without a type: ignore',
+            'accept a file and/or a directory',
+            'run the unit-tests with status-quo defaults',
+            'link to canonical.com/juju/docs/index.html',
+            'see https://github.com/canonical/operator/blob/main/ops/model.py',
+            'add a relation-getter helper',
         ],
     )
     def test_words_are_left_alone(self, summary: str):
