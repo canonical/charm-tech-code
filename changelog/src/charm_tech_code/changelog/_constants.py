@@ -147,17 +147,79 @@ ADVISORY_MERGE_SUBJECT = 'Merge commit from fork'
 #   summary and reads fine as code.
 # * A CONSTANT_CASE name with at least one underscore, such as
 #   `JUJU_VERSION`. An acronym such as OTLP has none, and stays as it is.
+# * A path with a slash and a file extension, such as
+#   `ops/_private/pebble_layers.py`. It is matched before the shapes above,
+#   so it is wrapped whole rather than from its last slash. "and/or" and
+#   OTLP/JSON have no extension, and a URL is left alone as before. Its
+#   first part has no dot in it, other than a leading one as in `.github`,
+#   so that a domain with a path after it, such as canonical.com/juju/x.html,
+#   is not taken for one.
+# * A snake_case name, such as `parse_rfc3339` or `push_path`. English never
+#   joins words with an underscore. It is matched after the shapes above, so
+#   that `test_charm.py` and `load_config()` are wrapped whole.
+# * A Juju hook tool, such as `network-get` or `relation-set`, from
+#   `HOOK_TOOLS`. A hyphenated word can't be told from English by its shape,
+#   so only these are wrapped.
+# In 3.10.1's review, the last three were wrapped by hand; across operator's
+# whole CHANGES.md they match nothing that isn't code.
 # Text already in backticks is never looked at; see `_parse.code_spans`.
 # Wrapping a name that starts a summary also keeps `_parse._capitalise`
 # from turning `ops.hookcmds` into "Ops.hookcmds".
+# The commands a charm runs to talk to Juju, which `ops.hookcmds` wraps.
+HOOK_TOOLS = (
+    'action-fail',
+    'action-get',
+    'action-log',
+    'action-set',
+    'application-version-set',
+    'close-port',
+    'config-get',
+    'credential-get',
+    'goal-state',
+    'is-leader',
+    'juju-log',
+    'juju-reboot',
+    'leader-get',
+    'leader-set',
+    'network-get',
+    'open-port',
+    'opened-ports',
+    'relation-get',
+    'relation-ids',
+    'relation-list',
+    'relation-model-get',
+    'relation-set',
+    'resource-get',
+    'secret-add',
+    'secret-get',
+    'secret-grant',
+    'secret-ids',
+    'secret-info-get',
+    'secret-remove',
+    'secret-revoke',
+    'secret-set',
+    'state-delete',
+    'state-get',
+    'state-set',
+    'status-get',
+    'status-set',
+    'storage-add',
+    'storage-get',
+    'storage-list',
+    'unit-get',
+)
+
 CODE_WORD_REGEX = re.compile(
     r'(?<![\w`./@:-])(?:'
-    r'(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?'
+    r'\.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)'
+    r'|(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?'
     r'|(?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b'
     r'(?:\([^()\s]*\))?'
     r'|(?:[A-Za-z]\w*\.)*[A-Za-z]\w*\([^()\s]*\)'
     r'|[A-Za-z][\w-]*\w(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)'
     r'|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b'
+    r'|[a-z][a-z\d]*(?:_[a-z\d]+)+\b'
+    r'|(?:' + '|'.join(HOOK_TOOLS) + r')(?![\w-])'
     r')'
 )
 
