@@ -44,6 +44,10 @@ def find_existing_issue(issues: list[dict[str, Any]], footer: str) -> int | None
     because anyone can open an issue, or comment on one, with a line that
     matches. Without that check, they could have every later failure of the
     workflow reported on their issue instead.
+
+    An enricher comment on someone else's issue still counts, since that is
+    where it routed a real failure. Steering the model into such a comment is
+    the remaining way to redirect later failures, and was judged worth that.
     """
     for issue in issues:
         texts = [issue['body']] if _by_notifier(issue) else []
