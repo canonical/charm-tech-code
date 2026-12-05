@@ -2492,6 +2492,13 @@ class NotifyTests(unittest.TestCase):
         self.assertEqual(result, (4243, 'new'))
         self.assertEqual(gh_calls.call_args.args[:2], ('issue', 'create'))
 
+    def test_opens_an_issue_when_the_search_result_is_not_a_list(self):
+        result, gh_calls = self._notify(
+            {'return_value': None}, created_url='https://github.com/example/repo/issues/4244'
+        )
+        self.assertEqual(result, (4244, 'new'))
+        self.assertEqual(gh_calls.call_args.args[:2], ('issue', 'create'))
+
     def test_search_open_issues_argv(self):
         gh_calls = mock.Mock(return_value=mock.Mock(returncode=0, stdout='[]', stderr=''))
         with mock.patch.object(_github, 'gh', side_effect=gh_calls):

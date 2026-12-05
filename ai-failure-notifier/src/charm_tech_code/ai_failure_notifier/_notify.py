@@ -60,13 +60,12 @@ def notify(repo: str, run_id: str, workflow_name: str, run_url: str) -> tuple[in
     """
     footer = workflow_footer(workflow_name)
     try:
-        issues = _github.search_open_issues(repo, footer)
-    except Exception as exc:  # API rejection, rate limit, transient 5xx.
+        existing = find_existing_issue(_github.search_open_issues(repo, footer), footer)
+    except Exception as exc:  # API rejection, rate limit, transient 5xx, odd output.
         # A duplicate issue is better than no issue at all.
         _summary.write_step_summary(f'Issue search failed ({exc}); opening a new issue.')
-        issues = []
+        existing = None
 
-    existing = find_existing_issue(issues, footer)
     if existing is not None:
         body = (
             f"Scheduled workflow '{workflow_name}' failed again: {run_url}\n\n"
