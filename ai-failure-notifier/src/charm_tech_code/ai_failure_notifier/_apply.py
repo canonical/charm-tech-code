@@ -23,7 +23,7 @@ from . import _github, _summary
 
 
 def workflow_footer(workflow_name: str) -> str:
-    """The `Workflow: <name>` line that every body about a failure carries.
+    """The `Workflow: <name>` line that every issue body and enriched comment carries.
 
     The notifier finds the open issue for a workflow by looking for this exact
     line, so it is built here, once, for both sides.
