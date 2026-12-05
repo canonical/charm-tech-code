@@ -37,7 +37,7 @@ from ._signatures import build_job_signature, build_run_signature
 
 @dataclasses.dataclass(frozen=True)
 class _RunConfig:
-    """The environment `main` runs with, read once up front."""
+    """The environment `enrich` runs with, read once up front."""
 
     repo: str
     run_id: str
