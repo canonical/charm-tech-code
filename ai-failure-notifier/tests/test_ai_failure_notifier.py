@@ -1371,6 +1371,28 @@ class OneArtefactPerFailureTests(unittest.TestCase):
         self.assertEqual(len(patches), 1)
         self.assertIn('opened separately', _patch_body(patches[0]))
 
+    def test_a_comment_on_another_issue_closes_the_new_placeholder(self):
+        # Left open, the placeholder's footer would be the next run's match, and
+        # later failures would be reported there rather than on the chosen issue.
+        gh_calls = _gh_router()
+        envelope = {
+            'action': 'comment',
+            'target_issue': 9010,
+            'body': 'Same as the open issue.',
+            'dedup_reason': 'd',
+            'confidence': 'high',
+        }
+        self._run(gh_calls, (None, 'new', 4242), envelope=envelope)
+        self.assertEqual(len(_calls(gh_calls, 'issue', 'comment', '9010')), 1)
+        closes = _calls(gh_calls, 'issue', 'close', '4242')
+        self.assertEqual(len(closes), 1)
+        args = closes[0].args
+        self.assertEqual(args[args.index('--reason') + 1], 'not planned')
+        comment = args[args.index('--comment') + 1]
+        self.assertIn('#9010', comment)
+        self.assertIn(f'Run: {self.env["RUN_URL"]}', comment)
+        self.assertIn('<!-- ai-failure-notifications:run=28141163589:sig=', comment)
+
     def test_a_rerun_note_replaces_the_notifiers_comment_on_the_same_issue(self):
         gh_calls = _gh_router('555\n')
         self._run(gh_calls, (4242, 'comment', 4242))

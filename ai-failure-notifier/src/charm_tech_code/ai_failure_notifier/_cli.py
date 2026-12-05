@@ -253,10 +253,11 @@ def _apply_envelope(
     """Act on a validated LLM envelope: upgrade, comment, or open a new issue.
 
     `trailer` is the enriched marker plus the model and signature stamps, and
-    goes on every artefact that is *about* this failure. The two pointer notes
-    below get the bare `enriched_marker` instead: they are posted on an issue
-    this failure was decided not to belong to, and stamping that issue with
-    this signature would tell the next run's candidate block the opposite.
+    goes on every artefact that is *about* this failure. The pointer notes and
+    the closing comment below get the bare `enriched_marker` instead: they are
+    posted on an issue this failure was decided not to belong to, and stamping
+    that issue with this signature would tell the next run's candidate block
+    the opposite.
     """
     if envelope['action'] == 'new' and origin_kind == 'new':
         # Upgrade the placeholder in place rather than creating a duplicate.
@@ -288,6 +289,22 @@ def _apply_envelope(
                 origin_kind,
                 origin_issue,
                 f'This looks like a distinct issue -- see #{envelope["target_issue"]}.\n\n'
+                f'Run: {config.run_url}\n\n{enriched_marker}',
+            )
+        elif origin_kind == 'new':
+            # The placeholder the notifier opened is a duplicate now. Left open,
+            # its footer would be the next run's match, and later failures would
+            # be reported there rather than on the issue the model chose.
+            _github.gh(
+                'issue',
+                'close',
+                str(origin_issue),
+                '--repo',
+                config.repo,
+                '--reason',
+                'not planned',
+                '--comment',
+                f'Tracked in #{envelope["target_issue"]}.\n\n'
                 f'Run: {config.run_url}\n\n{enriched_marker}',
             )
     else:
