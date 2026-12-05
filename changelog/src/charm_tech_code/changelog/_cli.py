@@ -452,8 +452,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help='Print suggestions for the pull request title on stdin, one per line.',
         description=(
             'Read a pull request title on stdin and print a suggestion for each '
-            'thing a reviewer of the changelog would likely change: an abbreviation '
-            'to spell out, or a product name in lower case. Print nothing if there '
+            'thing a reviewer of the changelog would likely change: an "i.e." to '
+            'rephrase, or a product name in lower case. Print nothing if there '
             'is nothing to suggest. The suggestions are heuristics, so this always '
             'exits 0; show them, rather than failing on them.'
         ),

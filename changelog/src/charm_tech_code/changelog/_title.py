@@ -21,9 +21,8 @@ open costs its author one edit; fixing it in the release pull request costs
 the reviewer one suggestion per line, all at once.
 
 These are suggestions, not rules. Each check is a heuristic, and a title
-that deliberately breaks one (a name that really is lower case, an
-abbreviation that is the name of something) is fine as it stands. A caller
-should show them, not fail on them.
+that deliberately breaks one (a name that really is lower case) is fine as
+it stands. A caller should show them, not fail on them.
 """
 
 from __future__ import annotations
