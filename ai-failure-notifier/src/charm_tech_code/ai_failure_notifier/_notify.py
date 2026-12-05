@@ -94,20 +94,22 @@ def notify(repo: str, run_id: str, workflow_name: str, run_url: str) -> tuple[in
     return int(result.stdout.strip().rsplit('/', 1)[-1]), 'new'
 
 
-def _write_outputs(outputs: dict[str, str]) -> None:
+def _write_outputs(path: str, outputs: dict[str, str]) -> None:
     """Set the step's outputs, which is how the `enrich` job learns the issue."""
     lines = ''.join(f'{name}={value}\n' for name, value in outputs.items())
-    with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+    with open(path, 'a', encoding='utf-8') as f:
         f.write(lines)
 
 
 def main() -> int:
     """Run `notify` with its inputs from the environment, and set the step outputs."""
+    # Read this first, so that a job without it fails before touching any issue.
+    output_path = os.environ['GITHUB_OUTPUT']
     issue, origin = notify(
         repo=os.environ['REPO'],
         run_id=os.environ['RUN_ID'],
         workflow_name=os.environ['WORKFLOW_NAME'],
         run_url=os.environ['RUN_URL'],
     )
-    _write_outputs({'issue': str(issue), 'origin': origin})
+    _write_outputs(output_path, {'issue': str(issue), 'origin': origin})
     return 0

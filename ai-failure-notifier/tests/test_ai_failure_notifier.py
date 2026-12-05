@@ -2544,10 +2544,12 @@ class NotifyTests(unittest.TestCase):
         }
         with (
             mock.patch.dict(os.environ, env, clear=True),
-            mock.patch.object(_notify, 'notify', return_value=(4242, 'new')),
+            mock.patch.object(_notify, 'notify', return_value=(4242, 'new')) as notify,
             self.assertRaises(KeyError),
         ):
             _cli.main(['notify'])
+        # It fails before commenting or opening an issue.
+        notify.assert_not_called()
 
 
 class SubcommandTests(unittest.TestCase):
