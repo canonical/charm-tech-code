@@ -994,6 +994,15 @@ class TestTitleSuggestions:
         [suggestion] = title_suggestions('docs: fix the jubilant module name')
         assert suggestion.startswith('Write "Jubilant" with a capital')
 
+    def test_a_product_with_no_command_or_package_gets_only_the_capital(self):
+        assert title_suggestions('docs: link to the charmhub listing') == [
+            'Write "Charmhub" with a capital.'
+        ]
+
+    def test_snapcraft_is_a_product_name_too(self):
+        [suggestion] = title_suggestions('ci: upload failed snapcraft build logs')
+        assert suggestion.startswith('Write "Snapcraft" with a capital')
+
     def test_a_product_name_later_in_the_summary_is_still_suggested(self):
         [suggestion] = title_suggestions('fix: jubilant timeouts when juju is slow')
         assert suggestion.startswith('Write "Juju" with a capital')

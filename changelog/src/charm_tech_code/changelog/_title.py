@@ -45,8 +45,15 @@ PRODUCT_NAMES: tuple[str, ...] = (
     'Jubilant',
     'Juju',
     'Kubernetes',
+    'Multipass',
     'Pebble',
+    'Rockcraft',
+    'Snapcraft',
 )
+
+# The product names that are also a command or a package, so that the lower
+# case might be deliberate.
+COMMANDS: frozenset[str] = frozenset(PRODUCT_NAMES) - {'Charmhub', 'Kubernetes'}
 
 
 def _words(text: str, word: str) -> bool:
@@ -87,10 +94,14 @@ def title_suggestions(title: str) -> list[str]:
         checked = prose
         if _words(prose[: len(lower) + 1], lower):
             checked = prose[len(lower) :]
-        if _words(checked, lower):
+        if not _words(checked, lower):
+            continue
+        if name in COMMANDS:
             suggestions.append(
                 f'Write "{name}" with a capital, if it means the product. If it means '
                 f'the package or the command, put `{lower}` in backticks.'
             )
+        else:
+            suggestions.append(f'Write "{name}" with a capital.')
 
     return suggestions
