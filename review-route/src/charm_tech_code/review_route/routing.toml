@@ -1,0 +1,52 @@
+# Who review-route asks to review a pull request. A change here is a pull
+# request to charm-tech-code, so the rules are reviewed like any other code.
+#
+# Each changed file goes to the first rule for its repository whose `paths`
+# match it, and the pull request's area is the rule with the most changed
+# lines (ties go to the earlier rule). From that rule's `reviewers`, minus the
+# author and anyone already requested or who has already reviewed, the first
+# with no more than `threshold` open review requests is chosen; if everyone is
+# over it, the one with the fewest. `pick = "least-loaded"` always takes the
+# one with the fewest. `then = "repo"` means that if nobody in the rule is at
+# or under the threshold, the repository's own rule below is used instead.
+
+threshold = 8
+repos = ["operator", "charm-ubuntu", "jubilant", "pytest-jubilant", "charmlint",
+         "charmhub-listing-review", "api_demo_server", "hyrum", "charm-tech",
+         "charm-tech-code", "pebble", "concierge"]
+excluded = { charmlibs = "charmlibs has its own CODEOWNERS routing." }
+
+# Docs first, in every repo, then that repo's own rule below.
+[[rule]]
+repo = "*"
+paths = ["docs/**", "**/*.md"]
+reviewers = ["dwilding"]
+then = "repo"
+
+[[rule]]
+repo = "operator"
+paths = ["**"]
+reviewers = ["james-garner-canonical", "tromai"]
+
+[[rule]]
+repo = ["pebble", "concierge"]
+paths = ["**"]
+reviewers = ["hpidcock", "MattPatchava"]
+
+[[rule]]
+repo = ["jubilant", "pytest-jubilant"]
+paths = ["**"]
+reviewers = ["tromai", "benhoyt"]
+
+[[rule]]
+repo = "charm-tech"
+paths = ["**"]
+reviewers = ["benhoyt"]
+
+# Tooling: spread by load across everyone but Harry and Matt.
+[[rule]]
+repo = ["charm-tech-code", "charmlint", "hyrum", "charmhub-listing-review",
+        "charm-ubuntu", "api_demo_server"]
+paths = ["**"]
+reviewers = ["james-garner-canonical", "tromai", "benhoyt", "dwilding", "tonyandrewmeyer"]
+pick = "least-loaded"
