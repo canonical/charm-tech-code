@@ -870,6 +870,12 @@ class TestCodeSpans:
             ),
             ('produce the YAML in relation-set', 'produce the YAML in `relation-set`'),
             ('use secret-info-get', 'use `secret-info-get`'),
+            # Packages with extras, which 3.x titles leave bare.
+            (
+                'normalise Secret.owner for ops[testing] output state',
+                'normalise `Secret.owner` for `ops[testing]` output state',
+            ),
+            ('install ops[testing,tracing]', 'install `ops[testing,tracing]`'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):
@@ -894,6 +900,8 @@ class TestCodeSpans:
             'link to canonical.com/juju/docs/index.html',
             'see https://github.com/canonical/operator/blob/main/ops/model.py',
             'add a relation-getter helper',
+            'see [the guide](https://example.com)',
+            'list the options [a, b]',
         ],
     )
     def test_words_are_left_alone(self, summary: str):
@@ -1005,6 +1013,9 @@ class TestTitleSuggestions:
             'Write "Ops" with a capital, if it means the product. If it means '
             'the package or the command, put `ops` in backticks.'
         )
+
+    def test_a_package_with_extras_is_code_not_prose(self):
+        assert title_suggestions('fix: make the info visible in ops[testing] (#2115)') == []
 
     def test_snapcraft_is_a_product_name_too(self):
         [suggestion] = title_suggestions('ci: upload failed snapcraft build logs')

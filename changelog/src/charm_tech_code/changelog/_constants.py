@@ -147,6 +147,11 @@ ADVISORY_MERGE_SUBJECT = 'Merge commit from fork'
 #   summary and reads fine as code.
 # * A CONSTANT_CASE name with at least one underscore, such as
 #   `JUJU_VERSION`. An acronym such as OTLP has none, and stays as it is.
+# * A package with its extras, such as `ops[testing]` or
+#   `ops[testing,tracing]`, or a subscripted type, such as `Context[Any]`.
+#   English puts a space before a bracket, and a Markdown link,
+#   `name[text](url)`, is left alone. It is matched first, so that the name
+#   is wrapped together with what is in the brackets.
 # * A path with a slash and a file extension, such as
 #   `ops/_private/pebble_layers.py`. It is matched before the shapes above,
 #   so it is wrapped whole rather than from its last slash. "and/or" and
@@ -211,7 +216,8 @@ HOOK_TOOLS = (
 
 CODE_WORD_REGEX = re.compile(
     r'(?<![\w`./@:-])(?:'
-    r'\.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)'
+    r'[A-Za-z][\w.-]*\[[\w-]+(?:,[\w-]+)*\](?![\w(])'
+    r'|\.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)'
     r'|(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?'
     r'|(?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b'
     r'(?:\([^()\s]*\))?'
