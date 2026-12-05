@@ -154,9 +154,8 @@ def main() -> int:
             problems.append('flake8 not declared in workflow/pyproject/requirements/Makefile')
         if not linter_hit(r'(^|[^a-z])pylint([^a-z]|$)'):
             problems.append('pylint not declared in workflow/pyproject/requirements/Makefile')
-    elif language == 'go':
-        if not linter_hit(r'staticcheck'):
-            problems.append('staticcheck not declared in workflow/Makefile/go.mod/tools.go')
+    elif language == 'go' and not linter_hit(r'staticcheck'):
+        problems.append('staticcheck not declared in workflow/Makefile/go.mod/tools.go')
 
     evidence = {'workflow': workflow, 'language': language}
 

@@ -26,7 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -144,7 +144,7 @@ _collector: list[dict[str, Any]] | None = None
 
 
 @contextlib.contextmanager
-def collecting() -> Iterator[list[dict[str, Any]]]:
+def collecting() -> Generator[list[dict[str, Any]], None, None]:
     """Capture what emit_check produces instead of printing it.
 
     Nesting is not supported, and does not happen: only the umbrella runner
