@@ -22,6 +22,20 @@ from typing import Any
 from . import _github, _summary
 
 
+def workflow_footer(workflow_name: str) -> str:
+    """The `Workflow: <name>` line that every issue body and enriched comment carries.
+
+    The notifier finds the open issue for a workflow by looking for this exact
+    line, so it is built here, once, for both sides.
+    """
+    return f'Workflow: {workflow_name}'
+
+
+def plain_fallback_title(workflow_name: str) -> str:
+    """Render the generic title used for an issue opened without enrichment."""
+    return f"Scheduled workflow '{workflow_name}' failed"
+
+
 def plain_fallback_body(workflow_name: str) -> str:
     """Render the generic body used whenever enrichment is unavailable.
 
@@ -40,12 +54,11 @@ def render_body(body: str, workflow_name: str, run_url: str, marker: str) -> str
 
     The `Run: <url>` line is added here, as a required argument, so that every
     body links to the failing run. That includes an enriched issue, which is
-    edited over the notifier's placeholder (whose only content is the run
-    link). The model rarely includes a run link on its own, and adding it here
-    rather than asking for it in the prompt means it is always the URL this run
-    was invoked with.
+    edited over the notifier's placeholder. The model rarely includes a run
+    link on its own, and adding it here rather than asking for it in the prompt
+    means it is always the URL this run was invoked with.
     """
-    return f'{body.rstrip()}\n\nWorkflow: {workflow_name}\nRun: {run_url}\n\n{marker}'
+    return f'{body.rstrip()}\n\n{workflow_footer(workflow_name)}\nRun: {run_url}\n\n{marker}'
 
 
 def apply_entry(
