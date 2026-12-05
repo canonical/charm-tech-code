@@ -54,10 +54,9 @@ def render_body(body: str, workflow_name: str, run_url: str, marker: str) -> str
 
     The `Run: <url>` line is added here, as a required argument, so that every
     body links to the failing run. That includes an enriched issue, which is
-    edited over the notifier's placeholder (whose only content is the run
-    link). The model rarely includes a run link on its own, and adding it here
-    rather than asking for it in the prompt means it is always the URL this run
-    was invoked with.
+    edited over the notifier's placeholder. The model rarely includes a run
+    link on its own, and adding it here rather than asking for it in the prompt
+    means it is always the URL this run was invoked with.
     """
     return f'{body.rstrip()}\n\n{workflow_footer(workflow_name)}\nRun: {run_url}\n\n{marker}'
 
