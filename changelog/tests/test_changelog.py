@@ -999,6 +999,13 @@ class TestTitleSuggestions:
             'Write "Charmhub" with a capital.'
         ]
 
+    def test_ops_is_a_product_name_too(self):
+        [suggestion] = title_suggestions('chore: bump the version for the next ops release')
+        assert suggestion == (
+            'Write "Ops" with a capital, if it means the product. If it means '
+            'the package or the command, put `ops` in backticks.'
+        )
+
     def test_snapcraft_is_a_product_name_too(self):
         [suggestion] = title_suggestions('ci: upload failed snapcraft build logs')
         assert suggestion.startswith('Write "Snapcraft" with a capital')

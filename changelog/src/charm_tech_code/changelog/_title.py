@@ -46,6 +46,7 @@ PRODUCT_NAMES: tuple[str, ...] = (
     'Juju',
     'Kubernetes',
     'Multipass',
+    'Ops',
     'Pebble',
     'Rockcraft',
     'Snapcraft',
