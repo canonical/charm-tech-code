@@ -183,7 +183,7 @@ def _second(pending: concurrent.futures.Future[tuple[str, str]]) -> str:
     # wrong with it, even unexpectedly, may fail the run.
     try:
         answer, reason = pending.result()
-    except Exception as exc:
+    except Exception as exc:  # ruff: ignore[blind-except] (see the comment above)
         answer, reason = '', f'the draft failed unexpectedly ({exc!r})'
     if reason:
         print(f'no second draft: {reason}.', file=sys.stderr)

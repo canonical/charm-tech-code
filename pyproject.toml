@@ -73,6 +73,12 @@ select = [
     "FA",
     # flake8-type-checking
     "TC",
+    # flake8-annotations: return types only. `__init__` and the other special
+    # methods are left alone (ANN204 stays off), and so are tests.
+    "missing-return-type-public-function",  # ANN201
+    "missing-return-type-private-function",  # ANN202
+    # flake8-blind-except: a deliberate catch-all says so on its own line.
+    "blind-except",  # BLE001
 ]
 # Named rather than coded, as operator's list is, so that a reader can see
 # what is off without looking anything up. Selecting by name needs `preview`,
@@ -107,6 +113,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = [
     "D",
+    "ANN",
     "assert",  # S101
     "hardcoded-password-string",  # S105
     "hardcoded-password-func-arg",  # S106
