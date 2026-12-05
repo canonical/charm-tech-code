@@ -72,14 +72,10 @@ def title_suggestions(title: str) -> list[str]:
 
     suggestions: list[str] = []
 
-    wrapped = code_spans(summary)
-    # Words that are code are not checked as prose, whether or not the title
-    # already has them in backticks.
-    prose = CODE_SPAN_REGEX.sub(' ', wrapped)
-    if wrapped != summary:
-        before = set(CODE_SPAN_REGEX.findall(summary))
-        names = [span for span in CODE_SPAN_REGEX.findall(wrapped) if span not in before]
-        suggestions.append(f'Put code in backticks: {", ".join(names)}.')
+    # Code isn't suggested for backticks, because the changelog line puts it
+    # in them (see `_parse.code_spans`). Words that are code are still not
+    # checked as prose, whether or not the title already has them in backticks.
+    prose = CODE_SPAN_REGEX.sub(' ', code_spans(summary))
 
     suggestions.extend(
         f'Rephrase to avoid "{short}".' for short in REPHRASE if _words(prose, short)

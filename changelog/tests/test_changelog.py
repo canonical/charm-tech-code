@@ -966,10 +966,8 @@ class TestTitleSuggestions:
         # Whether the type is right is another check's job.
         assert title_suggestions('Fix ops.hookcmds') == []
 
-    def test_code_is_suggested_for_backticks(self):
-        assert title_suggestions('fix: use CheckLevel.UNSET in `testing.CheckInfo`') == [
-            'Put code in backticks: `CheckLevel.UNSET`.'
-        ]
+    def test_code_is_left_for_the_changelog_to_put_in_backticks(self):
+        assert title_suggestions('fix: use CheckLevel.UNSET in `testing.CheckInfo`') == []
 
     @pytest.mark.parametrize(
         'title',
@@ -990,7 +988,7 @@ class TestTitleSuggestions:
         ]
 
     def test_code_is_not_also_checked_as_prose(self):
-        assert title_suggestions('fix: drop deps() helper') == ['Put code in backticks: `deps()`.']
+        assert title_suggestions('fix: call the juju.wait() helper') == []
 
     def test_a_product_name_in_lower_case_is_suggested(self):
         [suggestion] = title_suggestions('docs: fix the jubilant module name')
@@ -1017,11 +1015,11 @@ class TestTitleSuggestions:
 
     def test_the_command_prints_one_suggestion_per_line(self):
         out = io.StringIO()
-        title = 'docs: update advice about uv.lock and jubilant'
+        title = 'docs: update advice, i.e. about jubilant'
         with mock.patch('sys.stdin', io.StringIO(title)), contextlib.redirect_stdout(out):
             assert _cli.main(['suggest-title']) == 0
-        [backticks, product] = out.getvalue().splitlines()
-        assert backticks == 'Put code in backticks: `uv.lock`.'
+        [rephrase, product] = out.getvalue().splitlines()
+        assert rephrase == 'Rephrase to avoid "i.e.".'
         assert product.startswith('Write "Jubilant" with a capital')
         assert out.getvalue().endswith('\n')
 
