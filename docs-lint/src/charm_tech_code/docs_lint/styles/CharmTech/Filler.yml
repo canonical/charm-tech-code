@@ -1,0 +1,11 @@
+# operator CONTRIBUTING docs tips: no "simply", "easily" or "just".
+# "just" is left out: in a sample of 15 hits, most meant "only" or
+# "a moment ago", which the tip isn't about.
+extends: existence
+message: "Cut '%s'."
+level: suggestion
+ignorecase: true
+scope: [sentence, list, table.cell]
+tokens:
+  - simply
+  - easily

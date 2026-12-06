@@ -1,0 +1,15 @@
+# Link text says where it goes (Canonical guide, links; rubric S06).
+# Canonical.027 flags any link text containing "this", "these", "more",
+# "here" or "link", which on the current docs is mostly descriptive text
+# such as "our example charm for this chapter". This rule only flags link
+# text that is nothing but a pointer.
+extends: existence
+message: "Use link text that says where the link goes, not '%s'."
+level: error
+ignorecase: true
+nonword: true
+scope: raw
+tokens:
+  - '\[(?:here|click here|this|this page|this link|this branch|this PR|link|more|read more)\]\('
+  - '`(?:here|click here|this|this page|this link|link|more) <[^>]+>`_?'
+  - '\{(?:ref|doc)\}`(?:here|click here|this|this page|this link|link|more) <[^>]+>`'

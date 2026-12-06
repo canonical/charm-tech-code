@@ -1,0 +1,20 @@
+# Charm Tech docs style (charm-tech style/docs.md, "Spell out abbreviations").
+# Canonical.025a covers e.g., i.e., etc. and vs. at suggestion level, so
+# `make vale` never shows them; it doesn't cover "via". This rule adds "via"
+# and makes the set one rule at error level.
+extends: substitution
+message: "Use %s instead of '%s'."
+link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
+level: error
+ignorecase: true
+nonword: true
+scope: [sentence, list, heading, table.cell]
+swap:
+  '\be\.g\.(?!\w)|\beg\.(?=\s)': "'for example' or 'such as'"
+  '\bi\.e\.(?!\w)': "'that is' or 'in other words'"
+  '\betc\b\.?': "'and so on'"
+  '\bvia\b': "'with', 'through', 'using' or 'in'"
+  '\bvs\b\.?(?! ?Code)|\bversus\b': "'compared with' or 'or'"
+  '\bper se\b': "'in itself'"
+  '\bet al\b\.?': "'and others'"
+  '\bcf\.(?=\s)': "'see' or 'compare with'"

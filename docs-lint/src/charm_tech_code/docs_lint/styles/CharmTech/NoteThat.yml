@@ -1,0 +1,9 @@
+# Cut "Note that" (review-lessons rule 8).
+extends: existence
+message: "Cut '%s': start with what the reader should know."
+level: warning
+ignorecase: true
+nonword: true
+scope: [sentence, list, table.cell]
+tokens:
+  - '\bnote that\b'

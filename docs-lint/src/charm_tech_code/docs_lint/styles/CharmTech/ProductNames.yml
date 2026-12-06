@@ -1,0 +1,31 @@
+# Product names as listed (Canonical guide's list, plus the ones the
+# technical author corrects that aren't on it: review-lessons rule 10).
+# Case-sensitive. Lowercase is fine in code format, so these only fire on
+# prose. Canonical.004 covers Juju, LXD, Multipass and MicroK8s but its
+# matching trips on python-libjuju and on {external+juju:ref} roles; this
+# rule skips words joined by '-', '.', '_' or '/'. A full stop that ends the
+# sentence doesn't join anything, so a name before one is still checked (the
+# lookahead used to leave out every '.', which missed "on Github." and the
+# like).
+# "K8s" is left out: the technical author left it in at least three of his
+# own 2026 suggestions (operator#1604, #2496, #2559).
+extends: substitution
+message: "Use '%s' for the product, or code format for the command or package ('%s')."
+link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
+level: error
+ignorecase: false
+nonword: true
+scope: [sentence, list, heading, table.cell]
+swap:
+  '(?<![\w./+:-])(?<!:: )juju(?![\w/_:-]|\.\w)': Juju
+  '(?<![\w./+:-])(?<!:: )(?:charmcraft|CharmCraft)(?![\w/_-]|\.\w)': Charmcraft
+  '(?<![\w./+:-])(?<!:: )rockcraft(?![\w/_-]|\.\w)': Rockcraft
+  '(?<![\w./+:-])(?<!:: )snapcraft(?![\w/_-]|\.\w)': Snapcraft
+  '(?<![\w./+:-])(?<!:: )(?:github|Github)(?![\w/_-]|\.\w)': GitHub
+  '(?<![\w./+:-])(?<!:: )pebble(?![\w/_-]|\.\w)': Pebble
+  '(?<![\w./+:-])(?<!:: )jubilant(?![\w/_-]|\.\w)': Jubilant
+  '(?<![\w./+:-])(?<!:: )(?:pypi|Pypi|PyPi)(?![\w/_-]|\.\w)': PyPI
+  '(?<![\w./+:-])(?<!:: )(?:charmhub|CharmHub)(?![\w/_-]|\.\w)': Charmhub
+  '(?<![\w./+:-])(?<!:: )(?:lxd|Lxd)(?![\w/_-]|\.\w)': LXD
+  '(?<![\w./+:-])(?<!:: )multipass(?![\w/_-]|\.\w)': Multipass
+  '(?<![\w./+:-])(?<!:: )(?:yaml|Yaml)(?![\w/_-]|\.\w)': YAML

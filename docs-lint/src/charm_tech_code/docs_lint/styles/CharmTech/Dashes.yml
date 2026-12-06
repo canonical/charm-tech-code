@@ -1,0 +1,17 @@
+# No dashes joining clauses: end the sentence instead (review-lessons rule 1;
+# "-- doesn't get rendered as a nice dash in GitHub", charmlibs#55). This is
+# not written in style/docs.md, which itself uses an em dash, so it is a
+# warning until the team settles it as a norm (see DOCS-LINT-PROPOSAL.md).
+# Vale masks inline code as '*', and the left-hand character class leaves
+# '*' out, so the term-list form "- `term` -- Description." (review-lessons
+# rule 14) passes. A bold lead-in ("- **Term** -- ...") is flagged, which
+# matches rule 14's advice not to use bold lead-ins.
+extends: existence
+message: "Don't join clauses with '%s'. End the sentence, or use a colon or brackets."
+link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
+level: warning
+nonword: true
+scope: [sentence, list, table.cell]
+tokens:
+  - '(?<=[\w)\]''".,!?:]) (?:--|—|–) (?=\S)'
+  - '(?<=\w)—(?=\w)'

@@ -1,0 +1,10 @@
+# A cross-reference sentence is "See X." (review-lessons rule 9). "see:"
+# before a list of links is fine, so it is not flagged.
+extends: existence
+message: "Write 'See ...' instead of '%s'."
+level: warning
+ignorecase: true
+nonword: true
+scope: [sentence, list, table.cell]
+tokens:
+  - '\b(?:for more (?:information|details)(?: about [^,]+)?,? (?:please )?see|please see)\b'

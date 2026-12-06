@@ -1,0 +1,14 @@
+# "Ops" in prose, `ops` only in code format (review-lessons rule 10,
+# operator#1773). Kept separate from ProductNames because the
+# reverse-engineer-review real-CI run found the bare-ops check flags far more
+# than reviewers do. As in ProductNames, a full stop that ends the sentence
+# doesn't count as joining 'ops' to the next word; `ops.testing` still does.
+extends: existence
+message: "Use 'Ops' for the project, or code format for the package ('%s')."
+link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
+level: warning
+ignorecase: false
+nonword: true
+scope: [sentence, list, heading, table.cell]
+tokens:
+  - '(?<![\w./+:-])(?<!:: )ops(?![\w/_:-]|\.\w)'
