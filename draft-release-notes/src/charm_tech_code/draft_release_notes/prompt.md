@@ -55,9 +55,11 @@ A release from a maintenance branch (a branch named like `2.23-maintenance`) is 
 
 - Say which series it is, and where its fixes came from, in the reader's terms: the series, such as "the 3.x series", never our branch names, so not "main". You are given the newest release in the repository, if it is known, which tells you which series that is. The title follows the same rule: "backport fixes from 3.x", not "from main".
 - Do not describe how the fixes got there: no "round of backports", no "cherry-picked". The reader wants what changed in the series they are on.
+- Do not say that there are no new features or no breaking changes. A maintenance release never has either, and the reader knows that.
 - The fixes are the whole release, so the rule above about fixes does not apply: give each fix that a reader would notice a sentence or two, in order of how many people it affects, and leave out the ones that only change type annotations or our own tests.
 - The changelog may list a batch of fixes under one line that says they were cherry-picked, with the fixes as a list after it. Treat each fix in that list as a change of its own.
 - A change that would be a minor thing in the newest series can matter more here, because people on a maintenance series chose it for stability. If a change removes or renames anything that a charm could have imported, say so plainly, even if it was never meant to be used.
+- A fix that was copied back may do less here than in the newest series, for example when a check or an exception that came with it was left out. Keep these differences together at the end of the notes, rather than in the paragraph on each fix: a sentence that says some of the fixes are narrower in this series, then a plain list with an item for each, saying what the newest series does and what this one does instead.
 
 ## The commit messages
 
