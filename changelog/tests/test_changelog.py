@@ -876,6 +876,12 @@ class TestCodeSpans:
                 'normalise `Secret.owner` for `ops[testing]` output state',
             ),
             ('install ops[testing,tracing]', 'install `ops[testing,tracing]`'),
+            # A version after the extras stays with the package.
+            ('require ops[testing]>=3.1.0', 'require `ops[testing]>=3.1.0`'),
+            ('pin ops[tracing]==3.4.0 for now', 'pin `ops[tracing]==3.4.0` for now'),
+            ('avoid ops[testing]!=2.17.0', 'avoid `ops[testing]!=2.17.0`'),
+            ('allow ops[testing]~=3.1', 'allow `ops[testing]~=3.1`'),
+            ('keep ops[testing]<3 in the template', 'keep `ops[testing]<3` in the template'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):

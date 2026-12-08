@@ -149,6 +149,8 @@ ADVISORY_MERGE_SUBJECT = 'Merge commit from fork'
 #   `JUJU_VERSION`. An acronym such as OTLP has none, and stays as it is.
 # * A package with its extras, such as `ops[testing]` or
 #   `ops[testing,tracing]`, or a subscripted type, such as `Context[Any]`.
+#   A version straight after the brackets, as in `ops[testing]>=3.1.0`, is
+#   part of the match, so a requirement isn't split in two.
 #   English puts a space before a bracket, and a Markdown link,
 #   `name[text](url)`, is left alone. It is matched first, so that the name
 #   is wrapped together with what is in the brackets.
@@ -215,18 +217,33 @@ HOOK_TOOLS = (
 )
 
 CODE_WORD_REGEX = re.compile(
-    r'(?<![\w`./@:-])(?:'
-    r'[A-Za-z][\w.-]*\[[\w-]+(?:,[\w-]+)*\](?![\w(])'
-    r'|\.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)'
-    r'|(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?'
-    r'|(?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b'
-    r'(?:\([^()\s]*\))?'
-    r'|(?:[A-Za-z]\w*\.)*[A-Za-z]\w*\([^()\s]*\)'
-    r'|[A-Za-z][\w-]*\w(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)'
-    r'|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b'
-    r'|[a-z][a-z\d]*(?:_[a-z\d]+)+\b'
-    r'|(?:' + '|'.join(HOOK_TOOLS) + r')(?![\w-])'
-    r')'
+    r"""
+    (?<![\w`./@:-])
+    (?:
+        # A package with its extras, or a subscripted type, with any version.
+        [A-Za-z][\w.-]*\[[\w-]+(?:,[\w-]+)*\](?:[<>=!~]=[\w.*]+|[<>][\w.*]+)?(?![\w(])
+        # A path with a slash and a file extension.
+        | \.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)
+        # A name with a leading underscore.
+        | (?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?
+        # An exception or warning class.
+        | (?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b
+          (?:\([^()\s]*\))?
+        # Anything followed by a call's parentheses.
+        | (?:[A-Za-z]\w*\.)*[A-Za-z]\w*\([^()\s]*\)
+        # A dotted name.
+        | [A-Za-z][\w-]*\w(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)
+        # A CONSTANT_CASE name.
+        | [A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b
+        # A snake_case name.
+        | [a-z][a-z\d]*(?:_[a-z\d]+)+\b
+        # A Juju hook tool.
+        | (?:"""
+    + '|'.join(HOOK_TOOLS)
+    + r""")(?![\w-])
+    )
+    """,
+    re.VERBOSE,
 )
 
 # A span already in backticks, which `code_spans` steps over.
