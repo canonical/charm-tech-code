@@ -292,21 +292,7 @@ def _apply_envelope(
                 f'Run: {config.run_url}\n\n{enriched_marker}',
             )
         elif origin_kind == 'new':
-            # The placeholder the notifier opened is a duplicate now. Left open,
-            # its footer would be the next run's match, and later failures would
-            # be reported there rather than on the issue the model chose.
-            _github.gh(
-                'issue',
-                'close',
-                str(origin_issue),
-                '--repo',
-                config.repo,
-                '--reason',
-                'not planned',
-                '--comment',
-                f'Tracked in #{envelope["target_issue"]}.\n\n'
-                f'Run: {config.run_url}\n\n{enriched_marker}',
-            )
+            _close_placeholder(config, origin_issue, envelope['target_issue'], enriched_marker)
     else:
         # action == "new" but origin_kind == "comment": the coarse title
         # match landed on an unrelated older issue; this is genuinely new.
@@ -321,6 +307,35 @@ def _apply_envelope(
 
     for also_entry in envelope.get('also') or []:
         apply_entry(config.repo, also_entry, trailer, config.workflow_name, config.run_url)
+
+
+def _close_placeholder(
+    config: _RunConfig, placeholder: int, target_issue: int, enriched_marker: str
+) -> None:
+    """Point the notifier's placeholder at `target_issue`, and close it as not planned.
+
+    The placeholder is a duplicate now. Left open, its footer would be the next
+    run's match, and later failures would be reported there rather than on the
+    issue the model chose.
+
+    The failure has already been reported on `target_issue`, so both steps are
+    best effort, and a failure in either is noted in the step summary rather
+    than failing the job. The comment is posted on its own, before the close:
+    it carries the enriched marker, which is what a re-run reads from the
+    placeholder, and `gh issue close --comment` posts nothing when the issue is
+    already closed.
+    """
+    body = f'Tracked in #{target_issue}.\n\nRun: {config.run_url}\n\n{enriched_marker}'
+    try:
+        _github.gh('issue', 'comment', str(placeholder), '--repo', config.repo, '--body', body)
+    except Exception as exc:  # API rejection, rate limit, transient 5xx.
+        _summary.write_step_summary(f"Couldn't comment on the placeholder #{placeholder} ({exc}).")
+    try:
+        _github.gh(
+            'issue', 'close', str(placeholder), '--repo', config.repo, '--reason', 'not planned'
+        )
+    except Exception as exc:  # API rejection, rate limit, transient 5xx.
+        _summary.write_step_summary(f"Couldn't close the placeholder #{placeholder} ({exc}).")
 
 
 def enrich() -> int:

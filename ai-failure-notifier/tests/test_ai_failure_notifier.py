@@ -1384,14 +1384,65 @@ class OneArtefactPerFailureTests(unittest.TestCase):
         }
         self._run(gh_calls, (None, 'new', 4242), envelope=envelope)
         self.assertEqual(len(_calls(gh_calls, 'issue', 'comment', '9010')), 1)
-        closes = _calls(gh_calls, 'issue', 'close', '4242')
-        self.assertEqual(len(closes), 1)
-        args = closes[0].args
-        self.assertEqual(args[args.index('--reason') + 1], 'not planned')
-        comment = args[args.index('--comment') + 1]
+        # The comment is posted on its own, before the close, because
+        # `gh issue close --comment` posts nothing on an issue that is already
+        # closed, and a re-run reads the marker from the placeholder.
+        [comment_call] = _calls(gh_calls, 'issue', 'comment', '4242')
+        comment = comment_call.args[comment_call.args.index('--body') + 1]
         self.assertIn('#9010', comment)
         self.assertIn(f'Run: {self.env["RUN_URL"]}', comment)
         self.assertIn('<!-- ai-failure-notifications:run=28141163589:sig=', comment)
+        [close] = _calls(gh_calls, 'issue', 'close', '4242')
+        self.assertEqual(close.args[close.args.index('--reason') + 1], 'not planned')
+        self.assertNotIn('--comment', close.args)
+        self.assertLess(
+            gh_calls.call_args_list.index(comment_call), gh_calls.call_args_list.index(close)
+        )
+
+    def test_a_failed_placeholder_close_does_not_fail_the_job(self):
+        # The failure has already been reported on the chosen issue, so closing
+        # the placeholder is cosmetic.
+        router = _gh_router()
+
+        def respond(*args: str, **kwargs: Any) -> mock.Mock:
+            if args[:2] == ('issue', 'close'):
+                raise subprocess.CalledProcessError(1, ['gh', *args])
+            return router(*args, **kwargs)
+
+        gh_calls = mock.Mock(side_effect=respond)
+        envelope = {
+            'action': 'comment',
+            'target_issue': 9010,
+            'body': 'Same as the open issue.',
+            'dedup_reason': 'd',
+            'confidence': 'high',
+        }
+        summary = self._run(gh_calls, (None, 'new', 4242), envelope=envelope)
+        self.assertEqual(len(_calls(gh_calls, 'issue', 'comment', '9010')), 1)
+        self.assertEqual(len(_calls(gh_calls, 'issue', 'comment', '4242')), 1)
+        notes = ' '.join(c.args[0] for c in summary.call_args_list)
+        self.assertIn("Couldn't close the placeholder #4242", notes)
+
+    def test_a_failed_placeholder_comment_still_closes_it(self):
+        router = _gh_router()
+
+        def respond(*args: str, **kwargs: Any) -> mock.Mock:
+            if args[:3] == ('issue', 'comment', '4242'):
+                raise subprocess.CalledProcessError(1, ['gh', *args])
+            return router(*args, **kwargs)
+
+        gh_calls = mock.Mock(side_effect=respond)
+        envelope = {
+            'action': 'comment',
+            'target_issue': 9010,
+            'body': 'Same as the open issue.',
+            'dedup_reason': 'd',
+            'confidence': 'high',
+        }
+        summary = self._run(gh_calls, (None, 'new', 4242), envelope=envelope)
+        self.assertEqual(len(_calls(gh_calls, 'issue', 'close', '4242')), 1)
+        notes = ' '.join(c.args[0] for c in summary.call_args_list)
+        self.assertIn("Couldn't comment on the placeholder #4242", notes)
 
     def test_a_rerun_note_replaces_the_notifiers_comment_on_the_same_issue(self):
         gh_calls = _gh_router('555\n')
