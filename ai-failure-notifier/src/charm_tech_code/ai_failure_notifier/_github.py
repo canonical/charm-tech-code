@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from typing import Any
 
 from . import _summary
@@ -31,12 +32,18 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     """Run a `gh` subcommand, returning the completed process."""
     # `gh` is deliberately called by name so the runner's PATH resolves it.
     # `args` is constructed in this module and is trusted.
-    return subprocess.run(
+    result = subprocess.run(
         ['gh', *args],  # ruff: ignore[start-process-with-partial-path]
         text=True,
         capture_output=True,
-        check=check,
+        check=False,
     )
+    if check and result.returncode:
+        # The traceback from `CalledProcessError` leaves out the captured
+        # stderr, which is where `gh` says what went wrong.
+        sys.stderr.write(result.stderr)
+        result.check_returncode()
+    return result
 
 
 def gh_json(*args: str) -> Any:
@@ -162,7 +169,7 @@ def resolve_origin(
     That is what keeps the read-your-writes hazard out of this script. The
     notifier stamps its marker moments before this job runs, and GitHub's
     issue *search* index lags, so a marker that has not been indexed yet
-    reads as "no notifier marker found" and main() opens a second issue for a
+    reads as "no notifier marker found" and `enrich` opens a second issue for a
     run that already has one. A number passed directly through the workflow
     cannot be stale.
 
@@ -212,6 +219,31 @@ def search_candidates(
     return (
         [CandidateIssue.from_gh(i) for i in _list_issues(repo, workflow_name, 'open')],
         [CandidateIssue.from_gh(i) for i in _list_issues(repo, workflow_name, 'closed')],
+    )
+
+
+def search_open_issues(repo: str, phrase: str) -> list[dict[str, Any]]:
+    """Open issues containing `phrase`, with who wrote each body and comment.
+
+    GitHub's search ignores punctuation, so this matches more than `phrase`
+    itself: searching for "Workflow: ops" also finds "workflow ops Integration
+    Tests". Check each result for the exact text before relying on it.
+    """
+    return gh_json(
+        'issue',
+        'list',
+        '--repo',
+        repo,
+        '--state',
+        'open',
+        '--search',
+        f'"{phrase}"',
+        '--json',
+        'number,author,body,comments',
+        # There is normally one open issue per workflow. If people's
+        # issues push it out of the 20, the cost is a duplicate issue.
+        '--limit',
+        '20',
     )
 
 

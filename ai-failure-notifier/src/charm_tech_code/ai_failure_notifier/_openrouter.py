@@ -57,7 +57,7 @@ def call_openrouter(
     dependencies at all. A rate limit, a 5xx, a timeout or a connection
     failure is retried a couple of times (see `_retry_wait`); anything else,
     or the last of those, is raised as an error carrying OpenRouter's own
-    explanation, which main() treats the same as any other OpenRouter
+    explanation, which `enrich` treats the same as any other OpenRouter
     failure: fall back to the plain body.
 
     `sleep` waits between attempts, `time.sleep` unless a test passes its own.
