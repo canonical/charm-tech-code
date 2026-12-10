@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
 from typing import Any, Protocol
 
 from ._models import ChangedFile, PullRequest, is_bot
@@ -45,8 +44,8 @@ class GitHub(Protocol):
         """Read the pull request."""
         ...
 
-    def open_requests(self, login: str, owner: str, repos: Sequence[str]) -> int:
-        """Count open pull requests in `owner`'s `repos` where `login` is personally requested."""
+    def open_requests(self, login: str, owner: str) -> int:
+        """Count open pull requests in `owner` where `login` is personally requested."""
         ...
 
 
@@ -117,35 +116,8 @@ class GhCli:
             reviewed=tuple(reviewed),
         )
 
-    def open_requests(self, login: str, owner: str, repos: Sequence[str]) -> int:
-        """Count with the search API, `user-review-requested:`, which leaves out team requests.
-
-        The search is over the whole organisation and the results are filtered
-        to `repos`, rather than naming each repository in the query, so that
-        the query stays short however long the list gets.
-        """
-        wanted = {f'{owner}/{r}'.lower() for r in repos}
+    def open_requests(self, login: str, owner: str) -> int:
+        """Count with the search API, `user-review-requested:`, which leaves out team requests."""
         query = f'is:pr is:open user-review-requested:{login} org:{owner}'
-        count = 0
-        page = 1
-        while True:
-            data = _gh(
-                'search/issues',
-                '--method',
-                'GET',
-                '-f',
-                f'q={query}',
-                '-f',
-                f'per_page={PER_PAGE}',
-                '-f',
-                f'page={page}',
-            )
-            items = data.get('items') or []
-            for item in items:
-                # .../repos/<owner>/<name>
-                repo = '/'.join(item.get('repository_url', '').split('/')[-2:]).lower()
-                if repo in wanted:
-                    count += 1
-            if len(items) < PER_PAGE:
-                return count
-            page += 1
+        data = _gh('search/issues', '--method', 'GET', '-f', f'q={query}', '-f', 'per_page=1')
+        return int(data['total_count'])

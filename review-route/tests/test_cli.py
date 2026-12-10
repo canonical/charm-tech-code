@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
 from unittest import mock
 
 import pytest
@@ -37,14 +36,14 @@ class FakeGitHub:
     def __init__(self, pull: PullRequest | None = None, loads: dict[str, int] | None = None):
         self.pull = pull
         self.loads = loads or {}
-        self.load_queries: list[tuple[str, str, tuple[str, ...]]] = []
+        self.load_queries: list[tuple[str, str]] = []
 
     def pull_request(self, owner: str, repo: str, number: int) -> PullRequest:
         assert self.pull is not None, 'the pull request should not have been read'
         return self.pull
 
-    def open_requests(self, login: str, owner: str, repos: Sequence[str]) -> int:
-        self.load_queries.append((login, owner, tuple(repos)))
+    def open_requests(self, login: str, owner: str) -> int:
+        self.load_queries.append((login, owner))
         return self.loads.get(login, 0)
 
 
@@ -74,13 +73,10 @@ def test_suggests_a_reviewer(capsys: pytest.CaptureFixture[str]):
     ]
 
 
-def test_load_is_counted_in_the_routed_repos():
+def test_load_is_counted_across_the_organisation():
     gh = FakeGitHub(operator_pr(), LOADS)
     _cli.run(['canonical/operator#3007'], gh)
-    _, owner, repos = gh.load_queries[0]
-    assert owner == 'canonical'
-    assert 'charmlibs' not in repos
-    assert 'operator' in repos
+    assert gh.load_queries[0] == ('james-garner-canonical', 'canonical')
 
 
 @pytest.mark.parametrize(
@@ -139,20 +135,16 @@ def _completed(stdout: str, returncode: int = 0, stderr: str = '') -> subprocess
     return subprocess.CompletedProcess([], returncode, stdout=stdout, stderr=stderr)
 
 
-def test_open_requests_counts_only_the_given_repos():
-    items = [
-        {'repository_url': 'https://api.github.com/repos/canonical/operator'},
-        {'repository_url': 'https://api.github.com/repos/canonical/charmlibs'},
-        {'repository_url': 'https://api.github.com/repos/canonical/Pebble'},
-    ]
+def test_open_requests_uses_the_search_total():
     with mock.patch.object(
-        subprocess, 'run', return_value=_completed(f'{{"items": {json.dumps(items)}}}')
+        subprocess, 'run', return_value=_completed('{"total_count": 123, "items": []}')
     ) as run:
-        count = _github.GhCli().open_requests('tromai', 'canonical', ['operator', 'pebble'])
-    assert count == 2
+        count = _github.GhCli().open_requests('tromai', 'canonical')
+    assert count == 123
     query = next(a for a in run.call_args.args[0] if a.startswith('q='))
     assert 'user-review-requested:tromai' in query
     assert 'is:open' in query
+    assert 'org:canonical' in query
 
 
 def test_pull_request_reads_files_reviews_and_requests():
@@ -213,20 +205,6 @@ def test_pull_request_leaves_out_bot_review_requests():
     with mock.patch.object(subprocess, 'run', side_effect=fake_run):
         p = _github.GhCli().pull_request('canonical', 'operator', 1)
     assert p.requested == ()
-
-
-def test_open_requests_reads_every_page():
-    item = {'repository_url': 'https://api.github.com/repos/canonical/operator'}
-    pages = {'1': [item] * _github.PER_PAGE, '2': [item] * 3}
-
-    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
-        page = next(a for a in args if a.startswith('page=')).removeprefix('page=')
-        return _completed(json.dumps({'items': pages[page]}))
-
-    with mock.patch.object(subprocess, 'run', side_effect=fake_run) as run:
-        count = _github.GhCli().open_requests('tromai', 'canonical', ['operator'])
-    assert count == _github.PER_PAGE + 3
-    assert run.call_count == 2
 
 
 def test_pull_request_reads_every_page_of_files():

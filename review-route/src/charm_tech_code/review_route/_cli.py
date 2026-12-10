@@ -81,7 +81,7 @@ def run(argv: Sequence[str] | None = None, github: GitHub | None = None) -> int:
     gh = github or _github()
 
     def load(login: str) -> int:
-        return gh.open_requests(login, ORG, tuple(REVIEWERS))
+        return gh.open_requests(login, ORG)
 
     try:
         if repo in REVIEWERS:

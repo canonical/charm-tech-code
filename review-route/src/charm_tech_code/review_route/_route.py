@@ -47,7 +47,7 @@ def route(pr: PullRequest, load: Callable[[str], int]) -> Decision:
     """Decide who to ask to review `pr`.
 
     `load(login)` is the number of open pull requests where `login` is
-    personally requested, across the routed repositories. It is called at most
+    personally requested, anywhere in the organisation. It is called at most
     once per person.
     """
     if pr.repo in EXCLUDED:
