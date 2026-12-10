@@ -34,7 +34,9 @@ from ._table import ORG, REVIEWERS
 
 _REF = re.compile(r'(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)#(?P<number>\d+)\Z')
 _URL = re.compile(
-    r'https://github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/pull/(?P<number>\d+)/?\Z'
+    # A tab or comment link (`/files`, `#issuecomment-...`) is fine too.
+    r'https://github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/pull/(?P<number>\d+)'
+    r'(?:[/?#].*)?\Z'
 )
 
 

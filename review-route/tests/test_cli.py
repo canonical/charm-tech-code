@@ -83,9 +83,18 @@ def test_load_is_counted_in_the_routed_repos():
     assert 'operator' in repos
 
 
-def test_accepts_a_url():
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://github.com/canonical/operator/pull/3007',
+        'https://github.com/canonical/operator/pull/3007/files',
+        'https://github.com/canonical/operator/pull/3007/commits',
+        'https://github.com/canonical/operator/pull/3007#issuecomment-1',
+    ],
+)
+def test_accepts_a_url(url: str):
     gh = FakeGitHub(operator_pr(), LOADS)
-    assert _cli.run(['https://github.com/canonical/operator/pull/3007'], gh) == 0
+    assert _cli.run([url], gh) == 0
 
 
 def test_existing_request_gets_no_suggestion():
