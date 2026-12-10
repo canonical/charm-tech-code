@@ -21,6 +21,8 @@ The point is that the code lives in one place. A tool used by eleven repositorie
 
 There is no release process and nothing is published. The SHA in the `uvx` line is the version, which is the same trust decision every pinned `uses: actions/checkout@<sha>` line in those repositories already makes.
 
+`review-route` is the exception: people run it by hand, and its routing table should be the current one, so it runs from `main`.
+
 ## Configuration
 
 Ruff's configuration lives in the root `pyproject.toml` and is copied from `canonical/operator`, so that a file can move between the two repositories without being reformatted. Packages deliberately do not carry their own `[tool.ruff]` block: ruff uses the closest configuration it finds rather than merging, so a local one would silently override the shared one.

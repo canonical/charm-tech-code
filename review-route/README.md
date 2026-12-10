@@ -31,11 +31,11 @@ It only suggests. Who to request, and whether a pull request needs a second revi
 ## Running it
 
 ```shell
-uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#subdirectory=review-route" \
+uvx --from "git+https://github.com/canonical/charm-tech-code#subdirectory=review-route" \
   review-route canonical/operator#3007
 ```
 
-A pull request URL works too. `gh` must be installed and logged in as the author.
+Run it from `main` rather than a pinned SHA, since who reviews what is in the code. A pull request URL works too. `gh` must be installed and logged in as the author.
 
 ## Changing who reviews what
 
