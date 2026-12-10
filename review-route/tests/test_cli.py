@@ -204,3 +204,39 @@ def test_pull_request_leaves_out_bot_review_requests():
     with mock.patch.object(subprocess, 'run', side_effect=fake_run):
         p = _github.GhCli().pull_request('canonical', 'operator', 1)
     assert p.requested == ()
+
+
+def test_open_requests_reads_every_page():
+    item = {'repository_url': 'https://api.github.com/repos/canonical/operator'}
+    pages = {'1': [item] * _github.PER_PAGE, '2': [item] * 3}
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        page = next(a for a in args if a.startswith('page=')).removeprefix('page=')
+        return _completed(json.dumps({'items': pages[page]}))
+
+    with mock.patch.object(subprocess, 'run', side_effect=fake_run) as run:
+        count = _github.GhCli().open_requests('tromai', 'canonical', ['operator'])
+    assert count == _github.PER_PAGE + 3
+    assert run.call_count == 2
+
+
+def test_pull_request_reads_every_page_of_files():
+    pull = {'user': {'login': 'tonyandrewmeyer', 'type': 'User'}, 'state': 'closed'}
+    pages = {
+        '1': [{'filename': f'ops/{i}.py'} for i in range(_github.PER_PAGE)],
+        '2': [{'filename': 'ops/last.py'}],
+    }
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        endpoint = args[2]
+        if '/files' in endpoint:
+            return _completed(json.dumps(pages[endpoint.rsplit('page=', 1)[1]]))
+        if '/reviews' in endpoint:
+            return _completed('[]')
+        return _completed(json.dumps(pull))
+
+    with mock.patch.object(subprocess, 'run', side_effect=fake_run):
+        p = _github.GhCli().pull_request('canonical', 'operator', 1)
+    assert len(p.files) == _github.PER_PAGE + 1
+    assert p.files[-1].path == 'ops/last.py'
+    assert not p.is_open
