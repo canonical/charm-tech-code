@@ -179,6 +179,7 @@ def test_pull_request_reads_files_reviews_and_requests():
     assert p.reviewed == ('tromai',)
     assert p.requested == ('benhoyt',)
     assert p.is_open
+    assert not p.is_draft
     assert not p.author_is_bot
 
 

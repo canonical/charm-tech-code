@@ -42,6 +42,7 @@ class PullRequest:
     number: int
     author: str
     is_open: bool = True
+    is_draft: bool = False
     author_is_bot: bool = False
     files: tuple[ChangedFile, ...] = ()
     requested: tuple[str, ...] = ()

@@ -73,6 +73,8 @@ def route(pr: PullRequest, load: Callable[[str], int]) -> Decision:
         return loads[login]
 
     lines: list[str] = []
+    if pr.is_draft:
+        lines.append(f"{pr.ref} is a draft, so request the review once it's ready.")
     if pr.files and all(is_docs(f.path) for f in pr.files):
         count = len(pr.files)
         lines.append(f'Area: docs ({count} file{"" if count == 1 else "s"}, all docs)')

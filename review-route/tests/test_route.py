@@ -183,3 +183,11 @@ def test_is_bot(login: str, account_type: str | None, expected: bool):
 )
 def test_docs_area_counts_the_files(paths: tuple[str, ...], area: str):
     assert decide(pr('operator', *paths)).lines[0] == area
+
+
+def test_draft_is_flagged_but_still_routed():
+    d = decide(pr('operator', is_draft=True))
+    assert (
+        d.lines[0] == "canonical/operator#3007 is a draft, so request the review once it's ready."
+    )
+    assert d.reviewer == JAMES

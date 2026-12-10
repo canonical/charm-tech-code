@@ -104,6 +104,7 @@ class GhCli:
             number=number,
             author=author,
             is_open=pr.get('state') == 'open',
+            is_draft=bool(pr.get('draft')),
             author_is_bot=is_bot(author, account_type=user.get('type')),
             files=files,
             # A review requested from a bot, such as Copilot, still leaves the
