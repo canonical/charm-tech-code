@@ -39,7 +39,7 @@ TONY = 'tonyandrewmeyer'
 def pr(repo: str = 'operator', *paths: str, **kwargs: object) -> PullRequest:
     defaults: dict[str, object] = {'author': TONY, 'number': 3007, 'owner': 'canonical'}
     defaults.update(kwargs)
-    files = tuple(ChangedFile(p, 10) for p in (paths or ('ops/model.py',)))
+    files = tuple(ChangedFile(p) for p in (paths or ('ops/model.py',)))
     return PullRequest(repo=repo, files=files, **defaults)  # type: ignore[arg-type]
 
 

@@ -24,10 +24,9 @@ from ._table import BOT_LOGINS
 
 @dataclasses.dataclass(frozen=True)
 class ChangedFile:
-    """One file a pull request changes, with its added plus deleted lines."""
+    """One file a pull request changes."""
 
     path: str
-    lines: int
 
 
 @dataclasses.dataclass(frozen=True)

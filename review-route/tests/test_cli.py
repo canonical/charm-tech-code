@@ -54,7 +54,7 @@ def operator_pr(**kwargs: object) -> PullRequest:
         repo='operator',
         number=3007,
         author='tonyandrewmeyer',
-        files=(ChangedFile('ops/model.py', 412), ChangedFile('docs/x.md', 19)),
+        files=(ChangedFile('ops/model.py'), ChangedFile('docs/x.md')),
     )
     defaults.update(kwargs)
     return PullRequest(**defaults)  # type: ignore[arg-type]
@@ -171,7 +171,7 @@ def test_pull_request_reads_files_reviews_and_requests():
 
     with mock.patch.object(subprocess, 'run', side_effect=fake_run):
         p = _github.GhCli().pull_request('canonical', 'operator', 1)
-    assert p.files == (ChangedFile('ops/a.py', 5),)
+    assert p.files == (ChangedFile('ops/a.py'),)
     assert p.reviewed == ('tromai',)
     assert p.requested == ('benhoyt',)
     assert p.is_open

@@ -88,10 +88,7 @@ class GhCli:
         pr = _gh(base)
         user = pr.get('user') or {}
         author = user.get('login') or 'ghost'
-        files = tuple(
-            ChangedFile(path=f['filename'], lines=f.get('additions', 0) + f.get('deletions', 0))
-            for f in _pages(f'{base}/files')
-        )
+        files = tuple(ChangedFile(path=f['filename']) for f in _pages(f'{base}/files'))
         reviewed: list[str] = []
         for review in _pages(f'{base}/reviews'):
             login = (review.get('user') or {}).get('login')
