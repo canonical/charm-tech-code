@@ -57,8 +57,9 @@ LEAST_LOADED = frozenset({
 # Repositories that are never routed, and why.
 EXCLUDED = {'charmlibs': 'charmlibs has its own CODEOWNERS routing.'}
 
-# Authors whose pull requests are never routed. GitHub marks an app's account
-# as type "Bot" and gives it a `[bot]` suffix; these turn up without one.
+# Authors whose pull requests are never routed. Bot accounts come back from
+# REST as type "Bot" with a `[bot]` suffix, which `is_bot` checks. These names
+# are a backstop.
 BOT_LOGINS = frozenset({'dependabot', 'renovate', 'github-actions'})
 
 
