@@ -14,7 +14,7 @@ Suggested reviewer: tromai
 
 ## What it does
 
-1. It reads the pull request: the repository, the author, the changed files, and who is already requested or has already reviewed.
+1. It reads the pull request: the repository, the author, the changed files, and who is already requested or has already reviewed (any submitted review counts, including a comment-only one).
 2. If every changed file is documentation (under `docs/`, or any Markdown file), David is suggested first, unless he is the author, has already reviewed, or has more than the threshold (8) open requests.
 3. Otherwise, or if David can't take it, the candidates are the repository's reviewers, in order, without the author or anyone who has already reviewed.
 4. A candidate's load is the number of open pull requests where they are personally requested (`user-review-requested:`) in the routed repositories. Team requests don't count.
