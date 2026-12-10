@@ -186,3 +186,21 @@ def test_gh_failure_becomes_github_error():
         pytest.raises(GitHubError, match='HTTP 404'),
     ):
         _github.GhCli().pull_request('canonical', 'operator', 1)
+
+
+def test_pull_request_leaves_out_bot_review_requests():
+    pull = {
+        'user': {'login': 'tonyandrewmeyer', 'type': 'User'},
+        'state': 'open',
+        'requested_reviewers': [{'login': 'Copilot', 'type': 'Bot'}],
+    }
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+        endpoint = args[2]
+        if '/files' in endpoint or '/reviews' in endpoint:
+            return _completed('[]')
+        return _completed(json.dumps(pull))
+
+    with mock.patch.object(subprocess, 'run', side_effect=fake_run):
+        p = _github.GhCli().pull_request('canonical', 'operator', 1)
+    assert p.requested == ()

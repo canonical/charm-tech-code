@@ -110,7 +110,13 @@ class GhCli:
             is_open=pr.get('state') == 'open',
             author_is_bot=is_bot(author, account_type=user.get('type')),
             files=files,
-            requested=tuple(u['login'] for u in pr.get('requested_reviewers') or []),
+            # A review requested from a bot, such as Copilot, still leaves the
+            # pull request needing a person.
+            requested=tuple(
+                u['login']
+                for u in pr.get('requested_reviewers') or []
+                if not is_bot(u['login'], account_type=u.get('type'))
+            ),
             reviewed=tuple(reviewed),
         )
 
