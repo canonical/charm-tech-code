@@ -74,7 +74,8 @@ def route(pr: PullRequest, load: Callable[[str], int]) -> Decision:
 
     lines: list[str] = []
     if pr.files and all(is_docs(f.path) for f in pr.files):
-        lines.append(f'Area: docs ({len(pr.files)} files, all docs)')
+        count = len(pr.files)
+        lines.append(f'Area: docs ({count} file{"" if count == 1 else "s"}, all docs)')
         if DOCS_REVIEWER in skip:
             lines.append(
                 f'{DOCS_REVIEWER} {skip[DOCS_REVIEWER]}, so on to the {pr.repo} reviewers.'

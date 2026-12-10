@@ -172,3 +172,14 @@ def test_refused(p: PullRequest, reason: str):
 )
 def test_is_bot(login: str, account_type: str | None, expected: bool):
     assert is_bot(login, account_type=account_type) is expected
+
+
+@pytest.mark.parametrize(
+    ('paths', 'area'),
+    [
+        (('docs/a.md',), 'Area: docs (1 file, all docs)'),
+        (('docs/a.md', 'README.md'), 'Area: docs (2 files, all docs)'),
+    ],
+)
+def test_docs_area_counts_the_files(paths: tuple[str, ...], area: str):
+    assert decide(pr('operator', *paths)).lines[0] == area
