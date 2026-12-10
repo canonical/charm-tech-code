@@ -9,6 +9,7 @@ Each tool is its own package in its own top-level directory, with its own `pypro
 | [`ai-failure-notifier`](ai-failure-notifier) | Triages and enriches the issue opened when a scheduled workflow fails. |
 | [`changelog`](changelog) | Turns a range of commits into our changelog format, and makes the version decisions around a release. |
 | [`draft-release-notes`](draft-release-notes) | Drafts a release's notes with a model, for a human to edit before publishing. |
+| [`review-route`](review-route) | Suggests who to ask to review a pull request, by the area it changes and how many open requests each person has. |
 
 Code here is consumed by workflow YAML in the repository that runs it, pinned by commit SHA:
 
@@ -19,6 +20,8 @@ run: uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#
 The point is that the code lives in one place. A tool used by eleven repositories should be fixed once, not eleven times, and the workflow YAML that differs per repository stays in that repository.
 
 There is no release process and nothing is published. The SHA in the `uvx` line is the version, which is the same trust decision every pinned `uses: actions/checkout@<sha>` line in those repositories already makes.
+
+`review-route` is the exception: people run it by hand, and its routing table should be the current one, so it runs from `main`.
 
 ## Configuration
 
