@@ -71,6 +71,11 @@ def run(argv: Sequence[str] | None = None, github: GitHub | None = None) -> int:
         owner, repo, number = parse_pr(args.pr)
     except ValueError as e:
         parser.error(str(e))
+    if owner.lower() != ORG:
+        print(f'{owner}/{repo}#{number} is not routed: only {ORG} repositories are.')
+        return 1
+    # GitHub doesn't care about the case of a repository's name, but the table does.
+    owner, repo = ORG, repo.lower()
     gh = github or _github()
 
     def load(login: str) -> int:

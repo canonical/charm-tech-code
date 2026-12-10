@@ -240,3 +240,18 @@ def test_pull_request_reads_every_page_of_files():
     assert len(p.files) == _github.PER_PAGE + 1
     assert p.files[-1].path == 'ops/last.py'
     assert not p.is_open
+
+
+def test_repository_name_case_is_ignored():
+    gh = FakeGitHub(operator_pr(), LOADS)
+    with mock.patch.object(gh, 'pull_request', wraps=gh.pull_request) as read:
+        assert _cli.run(['Canonical/Operator#3007'], gh) == 0
+    read.assert_called_once_with('canonical', 'operator', 3007)
+
+
+def test_other_owners_are_refused_without_reading_them(capsys: pytest.CaptureFixture[str]):
+    gh = FakeGitHub(None)
+    assert _cli.run(['tonyandrewmeyer/operator#5'], gh) == 1
+    assert capsys.readouterr().out == (
+        'tonyandrewmeyer/operator#5 is not routed: only canonical repositories are.\n'
+    )
