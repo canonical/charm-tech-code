@@ -93,16 +93,19 @@ def test_accepts_a_url(url: str):
     assert _cli.run([url], gh) == 0
 
 
-def test_existing_request_gets_no_suggestion():
+def test_existing_request_gets_no_suggestion(capsys: pytest.CaptureFixture[str]):
     gh = FakeGitHub(operator_pr(requested=('benhoyt',)), LOADS)
     assert _cli.run(['canonical/operator#3007'], gh) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == 'Suggested reviewer: none'
 
 
 def test_bot_pr_gets_no_suggestion(capsys: pytest.CaptureFixture[str]):
     gh = FakeGitHub(operator_pr(author='dependabot[bot]', author_is_bot=True), LOADS)
     assert _cli.run(['canonical/operator#3007'], gh) == 0
     assert gh.load_queries == []
-    assert 'is a bot' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'is a bot' in out
+    assert out.splitlines()[-1] == 'Suggested reviewer: none'
 
 
 def test_charmlibs_is_refused_without_reading_it(capsys: pytest.CaptureFixture[str]):

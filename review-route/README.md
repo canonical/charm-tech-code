@@ -20,7 +20,7 @@ Suggested reviewer: tromai
 4. A candidate's load is the number of open pull requests where they are personally requested (`user-review-requested:`) anywhere in the canonical organisation, not only in the repositories it routes. Team requests don't count.
 5. It takes the first candidate with no more than the threshold open requests. If everyone is over it, it takes the one with the fewest. In the tooling repositories, it always takes the one with the fewest, so tooling review is spread across the team.
 
-Every line of output says why, so a surprising choice can be argued with. Beyond that:
+Every line of output says why, so a surprising choice can be argued with. The last line is always `Suggested reviewer:` with a login, or `none`, unless the pull request can't be routed at all (exit status 1). Beyond that:
 
 * If someone is already requested personally, there's no suggestion.
 * A pull request opened by a bot (Dependabot, Renovate, any `[bot]` account) is reported and skipped.

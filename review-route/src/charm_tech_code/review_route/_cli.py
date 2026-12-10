@@ -96,9 +96,11 @@ def run(argv: Sequence[str] | None = None, github: GitHub | None = None) -> int:
         return 1
     for line in decision.lines:
         print(line)
-    if decision.reviewer is not None:
-        print(f'Suggested reviewer: {decision.reviewer}')
-    return 1 if decision.refused else 0
+    if decision.refused:
+        return 1
+    # Always end on this line, so a script can read the answer from it.
+    print(f'Suggested reviewer: {decision.reviewer or "none"}')
+    return 0
 
 
 def main() -> None:
