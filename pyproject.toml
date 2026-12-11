@@ -77,7 +77,8 @@ select = [
     # methods are left alone (ANN204 stays off), and so are tests.
     "missing-return-type-public-function",  # ANN201
     "missing-return-type-private-function",  # ANN202
-    # flake8-blind-except: a deliberate catch-all says so on its own line.
+    # flake8-blind-except: a deliberate catch-all says so in a suppression on the
+    # `except` line.
     "blind-except",  # BLE001
 ]
 # Named rather than coded, as operator's list is, so that a reader can see
