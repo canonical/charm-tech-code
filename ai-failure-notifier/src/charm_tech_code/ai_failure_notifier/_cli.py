@@ -70,7 +70,7 @@ def _resolve_origin(config: _RunConfig) -> tuple[int | None, str | None, int]:
         return _github.resolve_origin(
             config.repo, config.run_id, config.notify_issue, config.notify_origin
         )
-    except Exception as exc:  # API rejection, rate limit, transient 5xx.
+    except Exception as exc:  # ruff: ignore[blind-except] (API rejection, rate limit, 5xx)
         # Nothing catches this above us: there is no workflow-level fallback
         # job any more, so an uncaught failure here loses the enrichment
         # outright rather than degrading through the paths below. We still
@@ -98,7 +98,7 @@ def _write_on_origin(
                 _github.edit_comment(config.repo, comment_id, body)
                 return
             reason = 'not found'
-        except Exception as exc:  # API rejection, rate limit, transient 5xx.
+        except Exception as exc:  # ruff: ignore[blind-except] (rejection, rate limit, 5xx)
             reason = str(exc)
         _summary.write_step_summary(
             f"Couldn't edit the notifier's comment on #{origin_issue} ({reason}); "
@@ -179,7 +179,7 @@ def _search_candidates(config: _RunConfig, origin_kind: str | None, origin_issue
         open_candidates, closed_candidates = _github.search_candidates(
             config.repo, config.workflow_name
         )
-    except Exception as exc:  # as above: degrade to "no candidates", don't crash.
+    except Exception as exc:  # ruff: ignore[blind-except] (degrade to no candidates)
         _summary.write_step_summary(
             f'Candidate search failed ({exc}); proceeding with no candidates.'
         )
@@ -214,7 +214,7 @@ def _fetch_envelope(
         envelope, answered_by = _openrouter.call_openrouter(
             system_prompt, user_prompt, config.model, config.api_key
         )
-    except Exception as exc:  # network error, non-2xx, bad JSON, and so on.
+    except Exception as exc:  # ruff: ignore[blind-except] (network, non-2xx, bad JSON)
         _summary.write_step_summary(
             f'OpenRouter call failed ({exc}); using the plain fallback body.'
         )

@@ -202,8 +202,7 @@ def _error_detail(exc: urllib.error.HTTPError) -> str:
     """
     try:
         raw = exc.read().decode(errors='replace').strip()
-    except Exception:
-        # Any read failure means no detail, not a crash.
+    except Exception:  # ruff: ignore[blind-except] (any read failure means no detail)
         return 'no response body'
     if not raw:
         return 'empty response body'
