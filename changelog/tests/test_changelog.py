@@ -882,6 +882,9 @@ class TestCodeSpans:
             ('avoid ops[testing]!=2.17.0', 'avoid `ops[testing]!=2.17.0`'),
             ('allow ops[testing]~=3.1', 'allow `ops[testing]~=3.1`'),
             ('keep ops[testing]<3 in the template', 'keep `ops[testing]<3` in the template'),
+            # A full stop after the version ends the sentence, not the version.
+            ('require ops[testing]>=3.1.0.', 'require `ops[testing]>=3.1.0`.'),
+            ('allow ops[testing]==3.* only.', 'allow `ops[testing]==3.*` only.'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):

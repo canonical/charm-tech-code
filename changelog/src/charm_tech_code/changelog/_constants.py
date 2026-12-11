@@ -150,7 +150,8 @@ ADVISORY_MERGE_SUBJECT = 'Merge commit from fork'
 # * A package with its extras, such as `ops[testing]` or
 #   `ops[testing,tracing]`, or a subscripted type, such as `Context[Any]`.
 #   A version straight after the brackets, as in `ops[testing]>=3.1.0`, is
-#   part of the match, so a requirement isn't split in two.
+#   part of the match, so a requirement isn't split in two. A full stop
+#   after it ends the sentence, so it is left out.
 #   English puts a space before a bracket, and a Markdown link,
 #   `name[text](url)`, is left alone. It is matched first, so that the name
 #   is wrapped together with what is in the brackets.
@@ -221,7 +222,7 @@ CODE_WORD_REGEX = re.compile(
     (?<![\w`./@:-])
     (?:
         # A package with its extras, or a subscripted type, with any version.
-        [A-Za-z][\w.-]*\[[\w-]+(?:,[\w-]+)*\](?:[<>=!~]=[\w.*]+|[<>][\w.*]+)?(?![\w(])
+        [A-Za-z][\w.-]*\[[\w-]+(?:,[\w-]+)*\](?:(?:[<>=!~]=|[<>])[\w*]+(?:\.[\w*]+)*)?(?![\w(])
         # A path with a slash and a file extension.
         | \.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)
         # A name with a leading underscore.
