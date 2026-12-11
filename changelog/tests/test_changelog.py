@@ -63,6 +63,7 @@ from charm_tech_code.changelog._format import (
 )
 from charm_tech_code.changelog._models import Change
 from charm_tech_code.changelog._parse import code_spans, parse_git_log, spell_out
+from charm_tech_code.changelog._title import title_suggestions
 from charm_tech_code.changelog._version import MINOR, PATCH, infer_bump_size, next_version
 
 # The team that maintains the repository the fixtures come from: emails,
@@ -869,6 +870,21 @@ class TestCodeSpans:
             ),
             ('produce the YAML in relation-set', 'produce the YAML in `relation-set`'),
             ('use secret-info-get', 'use `secret-info-get`'),
+            # Packages with extras, which 3.x titles leave bare.
+            (
+                'normalise Secret.owner for ops[testing] output state',
+                'normalise `Secret.owner` for `ops[testing]` output state',
+            ),
+            ('install ops[testing,tracing]', 'install `ops[testing,tracing]`'),
+            # A version after the extras stays with the package.
+            ('require ops[testing]>=3.1.0', 'require `ops[testing]>=3.1.0`'),
+            ('pin ops[tracing]==3.4.0 for now', 'pin `ops[tracing]==3.4.0` for now'),
+            ('avoid ops[testing]!=2.17.0', 'avoid `ops[testing]!=2.17.0`'),
+            ('allow ops[testing]~=3.1', 'allow `ops[testing]~=3.1`'),
+            ('keep ops[testing]<3 in the template', 'keep `ops[testing]<3` in the template'),
+            # A full stop after the version ends the sentence, not the version.
+            ('require ops[testing]>=3.1.0.', 'require `ops[testing]>=3.1.0`.'),
+            ('allow ops[testing]==3.* only.', 'allow `ops[testing]==3.*` only.'),
         ],
     )
     def test_code_is_wrapped(self, summary: str, expected: str):
@@ -893,6 +909,8 @@ class TestCodeSpans:
             'link to canonical.com/juju/docs/index.html',
             'see https://github.com/canonical/operator/blob/main/ops/model.py',
             'add a relation-getter helper',
+            'see [the guide](https://example.com)',
+            'list the options [a, b]',
         ],
     )
     def test_words_are_left_alone(self, summary: str):
@@ -955,6 +973,91 @@ class TestSpellOut:
         log = git_log((FOCAL, 'fix: drop deps() helper (#1)', ''))
         [change] = parse_git_log(log, team=OPERATOR_TEAM)['fix']
         assert change.description == 'Drop `deps()` helper'
+
+
+class TestTitleSuggestions:
+    def test_a_title_with_nothing_to_suggest_gets_nothing(self):
+        assert title_suggestions('fix: keep the check level when a layer omits it (#2872)') == []
+
+    def test_a_title_that_is_not_conventional_gets_nothing(self):
+        # Whether the type is right is another check's job.
+        assert title_suggestions('Fix ops.hookcmds') == []
+
+    def test_code_is_left_for_the_changelog_to_put_in_backticks(self):
+        assert title_suggestions('fix: use CheckLevel.UNSET in `testing.CheckInfo`') == []
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'docs: fix small issues in K8s tutorial',
+            'docs: fix the k8s tutorial',
+            'docs: update example charm deps',
+            'docs: link guides, e.g. the how-to',
+        ],
+    )
+    def test_an_abbreviation_the_changelog_spells_out_is_left_alone(self, title: str):
+        # Room in a title is short, and the changelog line spells these out.
+        assert title_suggestions(title) == []
+
+    def test_i_e_is_suggested_for_rephrasing(self):
+        assert title_suggestions('docs: name the store, i.e. Charmhub') == [
+            'Rephrase to avoid "i.e.".'
+        ]
+
+    def test_code_is_not_also_checked_as_prose(self):
+        assert title_suggestions('fix: call the juju.wait() helper') == []
+
+    def test_a_product_name_in_lower_case_is_suggested(self):
+        [suggestion] = title_suggestions('docs: fix the jubilant module name')
+        assert suggestion.startswith('Write "Jubilant" with a capital')
+
+    def test_a_product_with_no_command_or_package_gets_only_the_capital(self):
+        assert title_suggestions('docs: link to the charmhub listing') == [
+            'Write "Charmhub" with a capital.'
+        ]
+
+    def test_ops_is_a_product_name_too(self):
+        [suggestion] = title_suggestions('chore: bump the version for the next ops release')
+        assert suggestion == (
+            'Write "Ops" with a capital, if it means the product. If it means '
+            'the package or the command, put `ops` in backticks.'
+        )
+
+    def test_a_package_with_extras_is_code_not_prose(self):
+        assert title_suggestions('fix: make the info visible in ops[testing] (#2115)') == []
+
+    def test_snapcraft_is_a_product_name_too(self):
+        [suggestion] = title_suggestions('ci: upload failed snapcraft build logs')
+        assert suggestion.startswith('Write "Snapcraft" with a capital')
+
+    def test_a_product_name_later_in_the_summary_is_still_suggested(self):
+        [suggestion] = title_suggestions('fix: jubilant timeouts when juju is slow')
+        assert suggestion.startswith('Write "Juju" with a capital')
+
+    @pytest.mark.parametrize(
+        'title',
+        [
+            'feat: model juju-*-proxy model configs',
+            'docs: move docs to canonical.com/juju/docs/ops',
+            'ci: ignore juju/4 timeouts',
+            'chore: tidy `pebble` and `k8s` imports',
+            'docs: use the Pebble and Juju names',
+            # The changelog line capitalises the first letter anyway.
+            'fix: jubilant wait timeout',
+        ],
+    )
+    def test_names_and_abbreviations_inside_other_things_are_left_alone(self, title: str):
+        assert title_suggestions(title) == []
+
+    def test_the_command_prints_one_suggestion_per_line(self):
+        out = io.StringIO()
+        title = 'docs: update advice, i.e. about jubilant'
+        with mock.patch('sys.stdin', io.StringIO(title)), contextlib.redirect_stdout(out):
+            assert _cli.main(['suggest-title']) == 0
+        [rephrase, product] = out.getvalue().splitlines()
+        assert rephrase == 'Rephrase to avoid "i.e.".'
+        assert product.startswith('Write "Jubilant" with a capital')
+        assert out.getvalue().endswith('\n')
 
 
 class TestAuthorCredit:
