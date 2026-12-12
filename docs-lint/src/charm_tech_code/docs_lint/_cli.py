@@ -135,7 +135,9 @@ def _changed_lines(merge_base: str) -> dict[str, set[int]]:
     added = added_lines(diff)
     untracked = _git('ls-files', '--others', '--exclude-standard', '-z', '--', *PATHSPECS)
     for path in filter(None, untracked.split('\0')):
-        added[path] = _all_lines(path)
+        # A broken link, say, has no text to check.
+        if os.path.isfile(path):
+            added[path] = _all_lines(path)
     return {p: lines for p, lines in added.items() if lines and p.endswith(SUFFIXES)}
 
 

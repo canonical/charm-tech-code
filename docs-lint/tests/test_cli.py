@@ -22,7 +22,7 @@ import subprocess
 
 import pytest
 
-from charm_tech_code.docs_lint import _cli
+from charm_tech_code.docs_lint import _cli, _vale
 
 
 def _git(repo: pathlib.Path, *args: str) -> None:
@@ -206,3 +206,29 @@ def test_all_lines_skips_build_and_dependency_directories(
     assert _cli.main(['--all-lines', 'docs']) == 1
     out, _ = capsys.readouterr()
     assert _reported(out) == ['docs/page.md:3:', 'docs/page.md:5:', 'docs/page.md:7:']
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_a_broken_untracked_link_is_skipped(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+):
+    _git(repo, 'checkout', '--', 'docs/page.md')
+    (repo / 'docs' / 'new.md').unlink()
+    (repo / 'docs' / 'gone.md').symlink_to('nowhere.md')
+    assert _cli.main([]) == 0
+    _, err = capsys.readouterr()
+    assert 'no changed Markdown or reST files' in err
+
+
+@pytest.mark.usefixtures('repo')
+def test_an_unsupported_platform_is_exit_status_2(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    def unsupported() -> str:
+        raise RuntimeError("Architecture 's390x' is not supported.")
+
+    monkeypatch.delenv('DOCS_LINT_VALE', raising=False)
+    monkeypatch.setattr(_vale, 'download_vale_if_missing', unsupported)
+    assert _cli.main([]) == 2
+    _, err = capsys.readouterr()
+    assert 'could not fetch the Vale binary' in err

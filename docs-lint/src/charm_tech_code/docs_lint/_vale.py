@@ -50,7 +50,8 @@ def vale_binary() -> str:
         return override
     try:
         return download_vale_if_missing()
-    except OSError as exc:
+    # The wheel raises RuntimeError for a platform Vale has no binary for.
+    except (OSError, RuntimeError) as exc:
         raise ValeError(f'could not fetch the Vale binary: {exc}') from exc
 
 
