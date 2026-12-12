@@ -1,0 +1,8 @@
+# Plain quotes in source; the docs build makes them smart (operator#1720).
+extends: existence
+message: "Use a plain quote instead of '%s'."
+level: warning
+nonword: true
+scope: raw
+tokens:
+  - '[\x{2018}\x{2019}\x{201C}\x{201D}]'

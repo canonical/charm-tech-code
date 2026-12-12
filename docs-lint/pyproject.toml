@@ -1,0 +1,43 @@
+[project]
+name = "charm-tech-code-docs-lint"
+version = "0.1.0"
+description = "Check the Markdown and reST lines a pull request adds against the Charm Tech docs style."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "The Charm Tech team at Canonical Ltd."},
+]
+license = "Apache-2.0"
+# Vale from PyPI, at the version the documentation starter pack pins, so the
+# style behaves the same here as under `make vale`. The wheel holds a small
+# launcher, and fetches the Vale binary from Vale's GitHub releases the first
+# time it runs; uv's cache keeps it after that. Vale checks reST by running
+# `rst2html`, which docutils provides.
+dependencies = [
+    "vale==3.13.0.0",
+    "docutils>=0.21",
+]
+
+[project.scripts]
+docs-lint = "charm_tech_code.docs_lint._cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# The style (vale.ini and the CharmTech rule files) sits inside the package,
+# so the wheel carries it and the version of the rules is the commit SHA in
+# the `uvx` line, like the code.
+[tool.hatch.build.targets.wheel]
+packages = ["src/charm_tech_code"]
+
+[dependency-groups]
+unit = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# The real ruff configuration is at the root of the monorepo; extending it
+# means a setting added here overrides one key rather than the whole config.
+[tool.ruff]
+extend = "../pyproject.toml"

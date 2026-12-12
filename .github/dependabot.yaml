@@ -37,6 +37,7 @@ updates:
       - "/"
       - "/ai-failure-notifier"
       - "/changelog"
+      - "/docs-lint"
       - "/draft-release-notes"
     schedule:
       interval: "monthly"
