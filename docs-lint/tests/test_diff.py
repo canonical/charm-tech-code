@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
+
 from charm_tech_code.docs_lint._diff import added_lines
 
 
@@ -156,3 +158,33 @@ def test_quoted_path_with_non_ascii_and_a_space():
 
 def test_empty_diff():
     assert added_lines('') == {}
+
+
+@pytest.mark.parametrize('separator', ['\u2028', '\x85', '\x0c'])
+def test_only_a_newline_ends_a_line(separator: str):
+    # Python's str.splitlines() also breaks on these, which would make the
+    # text after one look like a line of its own (here, a context line).
+    diff = (
+        'diff --git a/a.md b/a.md\n'
+        '--- a/a.md\n'
+        '+++ b/a.md\n'
+        '@@ -4,0 +5,4 @@\n'
+        '+One.\n'
+        f'+Two{separator} and a half.\n'
+        '+Three.\n'
+        '+Four.\n'
+    )
+    assert added_lines(diff) == {'a.md': {5, 6, 7, 8}}
+
+
+def test_crlf_lines():
+    diff = (
+        'diff --git a/a.md b/a.md\r\n'
+        '--- a/a.md\r\n'
+        '+++ b/a.md\r\n'
+        '@@ -1 +1,2 @@\r\n'
+        '-Old.\r\n'
+        '+New.\r\n'
+        '+Newer.\r\n'
+    )
+    assert added_lines(diff) == {'a.md': {1, 2}}

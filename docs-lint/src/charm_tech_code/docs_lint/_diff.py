@@ -73,7 +73,10 @@ def added_lines(diff: str) -> dict[str, set[int]]:
     path: str | None = None
     old_left = new_left = 0
     line_no = 0
-    for line in diff.splitlines():
+    # Only a newline ends a line, as in git and Vale: str.splitlines() also
+    # breaks on characters such as U+2028 that can appear inside a line.
+    for raw in diff.split('\n'):
+        line = raw.removesuffix('\r')
         if old_left > 0 or new_left > 0:
             tag = line[:1]
             if tag == '+':
