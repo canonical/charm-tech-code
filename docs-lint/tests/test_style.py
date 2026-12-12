@@ -69,6 +69,7 @@ MISSES = [
     ('CharmTech.Latin', 'Search for {vale-ignore}`via` in the logs.\n'),
     ('CharmTech.Latin', 'Open the project in VS Code.\n'),
     ('CharmTech.Latin', 'Connect with SSH.\n'),
+    ('CharmTech.Latin', 'Edit /etc/hosts first.\n'),
     ('CharmTech.ProductNames', 'Install Juju first, then run `juju status`.\n'),
     ('CharmTech.ProductNames', 'The old client was python-libjuju.\n'),
     ('CharmTech.ProductNames', 'Publish it on GitHub.\n'),

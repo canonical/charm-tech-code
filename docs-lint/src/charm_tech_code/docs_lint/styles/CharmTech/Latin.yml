@@ -12,7 +12,7 @@ scope: [sentence, blockquote, list, heading, table.cell]
 swap:
   '\be\.g\.(?!\w)|\beg\.(?=\s)': "'for example' or 'such as'"
   '\bi\.e\.(?!\w)': "'that is' or 'in other words'"
-  '\betc\b\.?': "'and so on'"
+  '(?<!/)\betc\b\.?': "'and so on'"
   '\bvia\b': "'with', 'through', 'using' or 'in'"
   '\bvs\b\.?(?! ?Code)|\bversus\b': "'compared with' or 'or'"
   '\bper se\b': "'in itself'"
