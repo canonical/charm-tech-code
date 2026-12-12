@@ -146,3 +146,63 @@ def test_a_lone_carriage_return_keeps_the_line_numbers(
     assert _cli.main([]) == 1
     out, _ = capsys.readouterr()
     assert [line.split(' ', 1)[0] for line in out.splitlines()] == ['docs/page.md:8:']
+
+
+def _reported(out: str) -> list[str]:
+    return [line.split(' ', 1)[0] for line in out.splitlines()]
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_github_base_ref_names_the_base(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    # The release branch already has the new error line, so against it only
+    # the warning is new. Against origin/main, the fallback, both would be.
+    page = repo / 'docs' / 'page.md'
+    page.write_text('# Page\n\nOld text, e.g. this.\n\nNew text via SSH.\n')
+    _git(repo, 'commit', '-q', '-am', 'Release')
+    _git(repo, 'update-ref', 'refs/remotes/origin/release', 'HEAD')
+    page.write_text('# Page\n\nOld text, e.g. this.\n\nNew text via SSH.\n\nNote that it works.\n')
+    monkeypatch.setenv('GITHUB_BASE_REF', 'release')
+    assert _cli.main([]) == 0
+    out, _ = capsys.readouterr()
+    assert _reported(out) == ['docs/page.md:7:']
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_run_from_a_subdirectory(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.chdir(repo / 'docs')
+    assert _cli.main(['.']) == 1
+    out, _ = capsys.readouterr()
+    assert _reported(out) == ['docs/page.md:5:', 'docs/page.md:7:']
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_a_renamed_page_reports_only_its_added_lines(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+):
+    # Git finds renames by default, so turn that off, as a user's config
+    # can: the check has to find them anyway.
+    _git(repo, 'config', 'diff.renames', 'false')
+    _git(repo, 'checkout', '--', 'docs/page.md')
+    (repo / 'docs' / 'new.md').unlink()
+    _git(repo, 'mv', 'docs/page.md', 'docs/moved.md')
+    with (repo / 'docs' / 'moved.md').open('a') as f:
+        f.write('\nNew text via SSH.\n')
+    assert _cli.main([]) == 1
+    out, _ = capsys.readouterr()
+    assert _reported(out) == ['docs/moved.md:5:']
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_all_lines_skips_build_and_dependency_directories(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+):
+    for name in ('_build', 'node_modules'):
+        (repo / 'docs' / name).mkdir()
+        (repo / 'docs' / name / 'page.md').write_text('# Built\n\nBuilt, e.g. this.\n')
+    assert _cli.main(['--all-lines', 'docs']) == 1
+    out, _ = capsys.readouterr()
+    assert _reported(out) == ['docs/page.md:3:', 'docs/page.md:5:', 'docs/page.md:7:']
