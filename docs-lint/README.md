@@ -34,6 +34,8 @@ The first run fetches the Vale binary from Vale's GitHub releases. That is how t
 
 A page about the style, or about a command, sometimes has to name a word the rules ban. Put the word in code format (`` `via` ``), which Vale doesn't check, or use the starter pack's role: `` {vale-ignore}`via` `` in MyST Markdown, or `` :vale-ignore:`via` `` in reST. The check says so when it fails.
 
+Vale treats a backtick fence as code, so text in a ```` ```{note} ```` admonition isn't checked. A `:::{note}` admonition is.
+
 ## In CI
 
 One job per repository, on pull requests that touch docs:

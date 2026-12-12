@@ -5,6 +5,6 @@ message: "Write 'See ...' instead of '%s'."
 level: warning
 ignorecase: true
 nonword: true
-scope: [sentence, list, table.cell]
+scope: [sentence, blockquote, list, table.cell]
 tokens:
   - '\b(?:for more (?:information|details)(?: about [^,]+)?,? (?:please )?see|please see)\b'

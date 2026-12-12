@@ -4,6 +4,6 @@ message: "Cut '%s': start with what the reader should know."
 level: warning
 ignorecase: true
 nonword: true
-scope: [sentence, list, table.cell]
+scope: [sentence, blockquote, list, table.cell]
 tokens:
   - '\bnote that\b'

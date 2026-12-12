@@ -59,6 +59,8 @@ HITS = [
     ('CharmTech.SeeLinks', 'For more information, see the guide.\n'),
     ('CharmTech.Filler', 'Simply run the tests.\n'),
     ('CharmTech.SmartQuotes', 'It\u2019s ready.\n'),
+    ('CharmTech.Latin', '> Pick a backend, e.g. LXD.\n'),
+    ('CharmTech.NoteThat', '> Note that the hook runs once.\n'),
 ]
 
 MISSES = [

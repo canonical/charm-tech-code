@@ -11,7 +11,7 @@ message: "Don't join clauses with '%s'. End the sentence, or use a colon or brac
 link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
 level: warning
 nonword: true
-scope: [sentence, list, table.cell]
+scope: [sentence, blockquote, list, table.cell]
 tokens:
   - '(?<=[\w)\]''".,!?:]) (?:--|—|–) (?=\S)'
   - '(?<=\w)—(?=\w)'

@@ -9,6 +9,6 @@ link: https://github.com/canonical/charm-tech/blob/main/style/docs.md
 level: warning
 ignorecase: false
 nonword: true
-scope: [sentence, list, heading, table.cell]
+scope: [sentence, blockquote, list, heading, table.cell]
 tokens:
   - '(?<![\w./+:-])(?<!:: )ops(?![\w/_:-]|\.\w)'

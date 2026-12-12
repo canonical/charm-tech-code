@@ -5,7 +5,7 @@ extends: existence
 message: "Cut '%s'."
 level: suggestion
 ignorecase: true
-scope: [sentence, list, table.cell]
+scope: [sentence, blockquote, list, table.cell]
 tokens:
   - simply
   - easily
