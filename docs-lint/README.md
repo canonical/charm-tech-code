@@ -8,7 +8,7 @@ The style is ten Vale rules in [`styles/CharmTech`](src/charm_tech_code/docs_lin
 * `CharmTech.ProductNames`: product names in prose, such as Juju, Charmcraft, GitHub and Pebble, written with the wrong capitalisation.
 * `CharmTech.LinkText`: link text that only points, such as `here` or `this branch`.
 
-The other seven are warnings, which are printed but never fail the check: dashes joining clauses, `Note that`, bare `ops` in prose, US spellings, `For more information, see`, `simply` and `easily`, and curly quotes. Each rule file says where the rule comes from in its comments.
+The other seven are warnings or, for `simply` and `easily`, a suggestion, which are printed but never fail the check: dashes joining clauses, `Note that`, bare `ops` in prose, US spellings, `For more information, see`, `simply` and `easily`, and curly quotes. Each rule file says where the rule comes from in its comments.
 
 Only alerts on lines the change adds are reported. A page that already has a `via` in it doesn't fail a pull request that fixes a typo two lines down, so a repository doesn't need to clean up its existing docs before turning the check on.
 
