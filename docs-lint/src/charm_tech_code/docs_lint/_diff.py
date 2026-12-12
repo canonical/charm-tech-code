@@ -79,15 +79,18 @@ def added_lines(diff: str) -> dict[str, set[int]]:
         line = raw.removesuffix('\r')
         if old_left > 0 or new_left > 0:
             tag = line[:1]
+            # Vale, unlike git, also ends a line at a lone carriage return,
+            # so a line with some is several lines in Vale's numbering.
+            span = 1 + line.count('\r')
             if tag == '+':
                 if path is not None:
-                    result.setdefault(path, set()).add(line_no)
-                line_no += 1
+                    result.setdefault(path, set()).update(range(line_no, line_no + span))
+                line_no += span
                 new_left -= 1
             elif tag == '-':
                 old_left -= 1
             elif tag == ' ':
-                line_no += 1
+                line_no += span
                 old_left -= 1
                 new_left -= 1
             # A `\ No newline at end of file` marker counts for neither side.

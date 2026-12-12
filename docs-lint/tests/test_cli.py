@@ -132,3 +132,17 @@ def test_missing_path_is_a_usage_error(capsys: pytest.CaptureFixture[str]):
     assert _cli.main(['--all-lines', 'docs/missing.md']) == 2
     _, err = capsys.readouterr()
     assert 'docs/missing.md: no such file or directory' in err
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_a_lone_carriage_return_keeps_the_line_numbers(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+):
+    # Vale takes a lone carriage return for a line break, and git doesn't,
+    # so an alert after one is only kept if the diff is counted Vale's way.
+    (repo / 'docs' / 'page.md').write_bytes(
+        b'# Page\n\nOld text, e.g. this.\n\nOne\r and a half.\nTwo.\nNew text via SSH.\n'
+    )
+    assert _cli.main([]) == 1
+    out, _ = capsys.readouterr()
+    assert [line.split(' ', 1)[0] for line in out.splitlines()] == ['docs/page.md:8:']

@@ -60,14 +60,16 @@ def _git(*args: str, cwd: str | None = None) -> str:
             ['git', *args],  # ruff: ignore[start-process-with-partial-path]
             cwd=cwd,
             capture_output=True,
-            text=True,
             check=False,
         )
     except OSError as exc:
         raise UsageError(f'could not run git: {exc}') from exc
     if result.returncode != 0:
-        raise UsageError(f'git {" ".join(args)}: {result.stderr.strip()}')
-    return result.stdout
+        stderr = result.stderr.decode('utf-8', errors='replace')
+        raise UsageError(f'git {" ".join(args)}: {stderr.strip()}')
+    # Decoded by hand rather than with `text=True`, which would turn a lone
+    # carriage return inside a line of a diff into a newline.
+    return result.stdout.decode('utf-8', errors='surrogateescape')
 
 
 def _ref_exists(ref: str) -> bool:
