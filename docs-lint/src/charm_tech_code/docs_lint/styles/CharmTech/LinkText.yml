@@ -1,4 +1,4 @@
-# Link text says where it goes (Canonical guide, links; rubric S06).
+# Link text says where it goes (Canonical guide, links).
 # Canonical.027 flags any link text containing "this", "these", "more",
 # "here" or "link", which on the current docs is mostly descriptive text
 # such as "our example charm for this chapter". This rule only flags link

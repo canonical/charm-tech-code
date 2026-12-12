@@ -1,5 +1,5 @@
-# A cross-reference sentence is "See X." (review-lessons rule 9). "see:"
-# before a list of links is fine, so it is not flagged.
+# A cross-reference sentence is "See X." (corrected in the team's docs
+# reviews). "see:" before a list of links is fine, so it is not flagged.
 extends: existence
 message: "Write 'See ...' instead of '%s'."
 level: warning

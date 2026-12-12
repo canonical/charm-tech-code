@@ -1,4 +1,4 @@
-# Cut "Note that" (review-lessons rule 8).
+# Cut "Note that" (corrected in the team's docs reviews).
 extends: existence
 message: "Cut '%s': start with what the reader should know."
 level: warning
