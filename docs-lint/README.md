@@ -60,8 +60,10 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       # Warnings only for the first pulse. Then remove the flag, so that the
       # three error-level rules fail the job.
-      - run: uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#subdirectory=docs-lint" docs-lint --warnings-only
+      - run: uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#subdirectory=docs-lint" docs-lint --warnings-only docs
 ```
+
+Name the directories that hold your docs. Without a path, it checks every changed Markdown and reST file, including generated ones such as `CHANGES.md` and agent instructions such as `AGENTS.md`.
 
 ## For an author's agent
 
