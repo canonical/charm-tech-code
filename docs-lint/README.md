@@ -28,7 +28,7 @@ The other options:
 * `--all-lines PATH ...` checks the named files, or every Markdown and reST file under the named directories, whole, whether they changed or not. This is for an author or an agent working on a page, or for seeing what a whole docs tree would report. Directories starting with a dot, `_build`, `_dev`, `node_modules` and `venv` are skipped.
 * `PATH ...` without `--all-lines` limits the diff to changed files under those paths.
 
-The first run fetches the Vale binary from Vale's GitHub releases. That is how the `vale` wheel works, and the binary is kept in uv's cache after that. Set `DOCS_LINT_VALE` to the path of another Vale binary to use that one instead.
+The first run fetches the Vale binary from Vale's GitHub releases. That is how the `vale` wheel works, and the binary is kept in uv's cache after that. Before it runs, docs-lint checks the binary's SHA-256 against the pinned release, on Linux and macOS for amd64 and arm64, and stops with exit status 2 if it doesn't match. Set `DOCS_LINT_VALE` to the path of another Vale binary to use that one instead.
 
 ## Writing about a banned word
 

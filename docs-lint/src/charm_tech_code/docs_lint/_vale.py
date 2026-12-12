@@ -17,9 +17,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
+import platform
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -35,6 +37,19 @@ STYLE_DIR = pathlib.Path(__file__).parent / 'styles'
 CONFIG = STYLE_DIR / 'vale.ini'
 
 
+# The SHA-256 of the `vale` binary in each Vale 3.13.0 release archive, by
+# `sys.platform` and machine. The wheel fetches the archive from GitHub
+# without checking it, so the binary is checked before it runs. Update these
+# with the `vale` pin: each archive's own digest is in the release's
+# checksums.txt, and the binary's digest is taken after extracting it.
+VALE_SHA256 = {
+    ('linux', 'x86_64'): 'ddb47535314ba22a5253a2eef8fac496ed51799a025714aff3267e6faf9d32df',
+    ('linux', 'aarch64'): '3f6e44a5b876cb91a853e68538d8dd973de103506c50c9a8f2c49e0ba5be6162',
+    ('darwin', 'x86_64'): 'e715f65d767f829d4d0376aa57c7586b7b1dbcd99e455f5cc6f9b1332d24e568',
+    ('darwin', 'arm64'): '6275df81f425cd4202e3e51014c6f225788b480c9b2de3312ae2d9d275aab9b3',
+}
+
+
 class ValeError(Exception):
     """Vale could not be found or started, or it stopped with an error."""
 
@@ -42,17 +57,42 @@ class ValeError(Exception):
 def vale_binary() -> str:
     """Return the path of the Vale binary, fetching it first if the wheel has not yet.
 
+    The binary is checked against `VALE_SHA256` before it is returned.
     `DOCS_LINT_VALE` names another binary instead, for a machine that has
-    Vale installed already and cannot reach GitHub's release downloads.
+    Vale installed already and cannot reach GitHub's release downloads, and
+    that binary is used as it is.
     """
     override = os.environ.get('DOCS_LINT_VALE')
     if override:
         return override
     try:
-        return download_vale_if_missing()
+        binary = download_vale_if_missing()
     # The wheel raises RuntimeError for a platform Vale has no binary for.
     except (OSError, RuntimeError) as exc:
         raise ValeError(f'could not fetch the Vale binary: {exc}') from exc
+    _check_digest(binary)
+    return binary
+
+
+def _check_digest(binary: str) -> None:
+    key = (sys.platform, platform.machine().lower())
+    expected = VALE_SHA256.get(key)
+    if expected is None:
+        print(
+            f'docs-lint: the Vale binary is not checked on {key[0]} {key[1]}.',
+            file=sys.stderr,
+        )
+        return
+    try:
+        actual = hashlib.sha256(pathlib.Path(binary).read_bytes()).hexdigest()
+    except OSError as exc:
+        raise ValeError(f'could not read the Vale binary: {exc}') from exc
+    if actual != expected:
+        raise ValeError(
+            f'the Vale binary at {binary} has SHA-256 {actual}, not the {expected} '
+            'of the pinned release; delete it so that it is fetched again, or set '
+            'DOCS_LINT_VALE to a Vale binary you trust.'
+        )
 
 
 def _environment() -> dict[str, str]:
