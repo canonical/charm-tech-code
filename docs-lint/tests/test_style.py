@@ -125,3 +125,52 @@ def test_error_level_rules_are_the_three_that_fail():
     }
     assert len(levels) == 10
     assert {rule for rule, level in levels.items() if level == 'error'} == ERROR_RULES
+
+
+LINK_TEXT_SHIELDED = [
+    'Write `[here](https://example.com)` to show the pattern.\n',
+    '```markdown\nSee [here](https://example.com).\n```\n',
+    '~~~\nSee [here](https://example.com).\n~~~\n',
+    ':::{code-block} markdown\nSee [here](https://example.com).\n:::\n',
+    '<!-- vale off -->\nSee [here](https://example.com).\n<!-- vale on -->\n',
+    '<!-- vale CharmTech.LinkText = NO -->\nSee [here](https://example.com).\n'
+    '<!-- vale CharmTech.LinkText = YES -->\n',
+]
+
+
+@pytest.mark.usefixtures('vale_binary')
+@pytest.mark.parametrize('text', LINK_TEXT_SHIELDED)
+def test_link_text_is_not_checked_in_code_or_ignored_text(tmp_path: pathlib.Path, text: str):
+    assert 'CharmTech.LinkText' not in _checks(tmp_path, f'# Links\n\n{text}')
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_link_text_is_still_checked_beside_code(tmp_path: pathlib.Path):
+    text = (
+        '# Links\n\n'
+        '```text\nexample\n```\n\n'
+        'Use `code`, then see [here](https://example.com).\n\n'
+        '<!-- vale off -->\nIgnored.\n<!-- vale on -->\n\n'
+        '```{note}\nSee [here](https://example.com).\n```\n'
+    )
+    path = tmp_path / 'snippet.md'
+    path.write_text(text, encoding='utf-8')
+    alerts = run_vale(['snippet.md'], cwd=tmp_path)
+    lines = {a.line for a in alerts if a.check == 'CharmTech.LinkText'}
+    assert lines == {7, 14}
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_link_text_is_not_checked_in_rest_literals(tmp_path: pathlib.Path):
+    text = (
+        'Title\n=====\n\n'
+        'Write ```here <https://example.com>`_`` to show it.\n\n'
+        'For example::\n\n    Read `here <https://example.com>`_.\n\n'
+        '.. code-block:: rst\n\n    Read `here <https://example.com>`_.\n\n'
+        'Read `here <https://example.com>`_.\n'
+    )
+    path = tmp_path / 'snippet.rst'
+    path.write_text(text, encoding='utf-8')
+    alerts = run_vale(['snippet.rst'], cwd=tmp_path)
+    lines = {a.line for a in alerts if a.check == 'CharmTech.LinkText'}
+    assert lines == {14}

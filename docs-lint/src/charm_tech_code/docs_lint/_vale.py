@@ -26,6 +26,7 @@ from collections.abc import Sequence
 
 from vale.main import download_vale_if_missing
 
+from ._ignore import drop_shielded
 from ._report import Alert
 
 STYLE_DIR = pathlib.Path(__file__).parent / 'styles'
@@ -82,10 +83,12 @@ def parse_output(output: str) -> list[Alert]:
 
 
 def run_vale(paths: Sequence[str], *, cwd: str | os.PathLike[str] | None = None) -> list[Alert]:
-    """Run Vale with the bundled style on `paths`, and return every alert.
+    """Run Vale with the bundled style on `paths`, and return its alerts.
 
     Paths are passed to Vale as given, so an alert's path is the same string
-    the caller passed in, relative to `cwd`.
+    the caller passed in, relative to `cwd`. Alerts that a raw-scope rule
+    raises in code or ignored text are left out, as the other rules never
+    see that text.
     """
     if not paths:
         return []
@@ -103,4 +106,4 @@ def run_vale(paths: Sequence[str], *, cwd: str | os.PathLike[str] | None = None)
         raise ValeError(f'Vale exited with status {result.returncode}: {detail}') from exc
     if result.returncode != 0:
         raise ValeError(f'Vale exited with status {result.returncode}: {result.stderr.strip()}')
-    return alerts
+    return drop_shielded(alerts, cwd=cwd)

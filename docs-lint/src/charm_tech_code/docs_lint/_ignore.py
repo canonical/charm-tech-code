@@ -1,0 +1,152 @@
+# Copyright 2026 Canonical Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""Dropping the alerts of raw-scope rules in places Vale skips for the others.
+
+A rule that has to see markup, such as link text, runs on the raw source,
+and Vale then checks code, ignored regions and `vale off` comments too. The
+other rules never see those, and the failure note tells authors that code
+format exempts a word, so the alerts of these rules found there are dropped.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import re
+from collections.abc import Iterable
+
+from ._report import Alert
+
+# The rules that use `scope: raw`.
+RAW_CHECKS = frozenset({'CharmTech.LinkText'})
+
+# The directives whose content is code, as in `vale.ini`'s `BlockIgnores`.
+CODE_DIRECTIVES = frozenset({'code-block', 'code', 'sourcecode', 'prompt', 'terminal', 'toctree'})
+
+_MD_FENCE = re.compile(r' {0,3}(`{3,}|~{3,}|:{3,})(.*)$')
+_MD_VALE_SWITCH = re.compile(r'\s*<!--\s*vale\s+(off|on)\s*-->\s*$')
+_MD_VALE_RULE = re.compile(r'\s*<!--\s*vale\s+(CharmTech(?:\.LinkText)?)\s*=\s*(NO|YES)\s*-->\s*$')
+_MD_CODE_SPAN = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
+
+_RST_DIRECTIVE = re.compile(r'(\s*)\.\. ([\w-]+)::')
+_RST_VALE_SWITCH = re.compile(r'\s*\.\. vale (off|on)\s*$')
+_RST_VALE_RULE = re.compile(r'\s*\.\. vale (CharmTech(?:\.LinkText)?) = (NO|YES)\s*$')
+_RST_INLINE = re.compile(r'``.+?``|:vale-ignore:`[^`]+`')
+
+
+def _directive(info: str) -> str | None:
+    match = re.match(r'\{([\w-]+)\}', info.strip())
+    return match.group(1) if match else None
+
+
+def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int]]]]:
+    blocked: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+    fence: str | None = None
+    code = False
+    off = False
+    for number, line in enumerate(lines, start=1):
+        if fence is not None:
+            if code:
+                blocked.add(number)
+            if re.fullmatch(rf' {{0,3}}{re.escape(fence)}{re.escape(fence[0])}*\s*', line):
+                fence = None
+            continue
+        if match := _MD_FENCE.match(line):
+            marker, info = match.groups()
+            fence = marker
+            directive = _directive(info)
+            if marker[0] == ':':
+                # A colon fence is an admonition unless it holds code.
+                code = directive in CODE_DIRECTIVES
+            else:
+                # A backtick or tilde fence is code unless it is a directive
+                # (such as a note) that holds prose.
+                code = directive is None or directive in CODE_DIRECTIVES
+            if code:
+                blocked.add(number)
+            continue
+        if match := _MD_VALE_SWITCH.match(line):
+            off = match.group(1) == 'off'
+        elif match := _MD_VALE_RULE.match(line):
+            off = match.group(2) == 'NO'
+        if off:
+            blocked.add(number)
+            continue
+        spans[number] = [(m.start() + 1, m.end()) for m in _MD_CODE_SPAN.finditer(line)]
+    return blocked, spans
+
+
+def _rest(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int]]]]:
+    blocked: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+    literal_indent: int | None = None
+    off = False
+    for number, line in enumerate(lines, start=1):
+        indent = len(line) - len(line.lstrip())
+        if literal_indent is not None:
+            if not line.strip() or indent > literal_indent:
+                blocked.add(number)
+                continue
+            literal_indent = None
+        if match := _RST_VALE_SWITCH.match(line):
+            off = match.group(1) == 'off'
+        elif match := _RST_VALE_RULE.match(line):
+            off = match.group(2) == 'NO'
+        if off:
+            blocked.add(number)
+            continue
+        if match := _RST_DIRECTIVE.match(line):
+            if match.group(2) in CODE_DIRECTIVES:
+                literal_indent = indent
+                blocked.add(number)
+                continue
+        elif line.rstrip().endswith('::'):
+            # A paragraph ending in `::` introduces a literal block.
+            literal_indent = indent
+        spans[number] = [(m.start() + 1, m.end()) for m in _RST_INLINE.finditer(line)]
+    return blocked, spans
+
+
+def drop_shielded(
+    alerts: Iterable[Alert], *, cwd: str | os.PathLike[str] | None = None
+) -> list[Alert]:
+    """Return the alerts, less those of raw-scope rules in code or ignored text.
+
+    Code is a fenced or literal block, or an inline code span (in reST, an
+    inline literal or the `vale-ignore` role). Ignored text is between
+    `vale off` and `vale on` comments, or where a comment turns the rule
+    or the whole style off.
+    """
+    alerts = list(alerts)
+    cache: dict[str, tuple[set[int], dict[int, list[tuple[int, int]]]]] = {}
+    kept: list[Alert] = []
+    for alert in alerts:
+        if alert.check not in RAW_CHECKS:
+            kept.append(alert)
+            continue
+        if alert.path not in cache:
+            path = pathlib.Path(cwd or '.') / alert.path
+            lines = path.read_text(encoding='utf-8', errors='replace').split('\n')
+            scan = _rest if path.suffix == '.rst' else _markdown
+            cache[alert.path] = scan(lines)
+        blocked, spans = cache[alert.path]
+        if alert.line in blocked:
+            continue
+        if any(start <= alert.column <= end for start, end in spans.get(alert.line, ())):
+            continue
+        kept.append(alert)
+    return kept
