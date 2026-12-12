@@ -38,14 +38,13 @@ Vale treats a backtick fence as code, so text in a ```` ```{note} ```` admonitio
 
 ## In CI
 
-One job per repository, on pull requests that touch docs:
+One job per repository, on every pull request (with no `paths:` filter, so it can be a required check; it exits straight away when no docs changed):
 
 ```yaml
 name: Docs lint
 
 on:
   pull_request:
-    paths: ['**/*.md', '**/*.rst']
 
 permissions:
   contents: read
