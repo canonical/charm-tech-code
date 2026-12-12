@@ -66,6 +66,8 @@ jobs:
 
 Name the directories that hold your docs. Without a path, it checks every changed Markdown and reST file, including generated ones such as `CHANGES.md` and agent instructions such as `AGENTS.md`.
 
+GitHub shows only the first 10 error and 10 warning annotations from a step inline, so on a large change, the job log has the full list.
+
 ## For an author's agent
 
 Each repository's `AGENTS.md` should gain this line, with the same SHA as the workflow:
