@@ -136,6 +136,14 @@ STATUS_FIELDS = re.compile(
 # there are more, error and failed ones are kept ahead of blocked ones.
 MAX_UNHEALTHY_STATUSES = 10
 
+# How many of the last lines before the job's first `##[error]` marker are
+# also given on their own, as `final_lines`. When a job stops at a failing
+# command, that command's own last words are usually here, and in a 40-line
+# tail they are easy to pass over for an earlier line that only sounds like
+# an error. Three is enough for a message and the line or two of advice or
+# log path some tools print after it.
+FINAL_LINES = 3
+
 # A failing Go test, for example "--- FAIL: TestFoo (0.01s)".
 GO_FAIL = re.compile(r'^--- FAIL: (\S+)')
 
