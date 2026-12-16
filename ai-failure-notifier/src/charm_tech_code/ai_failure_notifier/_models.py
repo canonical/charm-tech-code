@@ -49,6 +49,11 @@ class JobSignature:
     pytest_failures: list[PytestFailure]
     go_failures: list[str]
     traceback_top_error: str | None
+    # The end of `tail_excerpt` on its own, or empty when the parser found better
+    # evidence (see `build_job_signature`). Keyword-only so that it can sit before
+    # `tail_excerpt` in the prompt's JSON, and defaulted so that callers don't
+    # have to pass it.
+    final_lines: list[str] = dataclasses.field(default_factory=list, kw_only=True)
     tail_excerpt: list[str]
     # Apps and units in error, failed or blocked, from the `Status(...)` a jubilant
     # wait timeout prints in pytest's summary, for example
@@ -68,8 +73,12 @@ class RunSignature:
     jobs: list[JobSignature]
 
     def as_json(self) -> str:
-        """Render for the prompt, in field declaration order."""
-        return json.dumps(dataclasses.asdict(self), indent=2)
+        """Render for the prompt, in field declaration order, leaving out empty `final_lines`."""
+        data = dataclasses.asdict(self)
+        for job in data['jobs']:
+            if not job['final_lines']:
+                del job['final_lines']
+        return json.dumps(data, indent=2)
 
 
 @dataclasses.dataclass(frozen=True)

@@ -20,6 +20,7 @@ from __future__ import annotations
 from ._constants import (
     ANSI,
     ERROR_MARKER,
+    FINAL_LINES,
     GO_FAIL,
     GROUP_END,
     GROUP_RUN_START,
@@ -30,6 +31,8 @@ from ._constants import (
     STATUS_FIELDS,
     STATUS_INFO,
     STATUS_INFO_END,
+    STEP_FAILED,
+    TOX_SUMMARY,
     TRACEBACK_END,
     TS,
 )
@@ -164,11 +167,15 @@ def parse_job_log(
             traceback_top_error = f'{m.group(1)}: {m.group(2).strip()}'
             break
 
+    # The tail ends where the first failed step did. A failure with no exit code
+    # line, such as a timeout, falls back to the first marker of any kind.
     error_idx = None
     for i, line in enumerate(lines):
-        if ERROR_MARKER.search(line):
+        if STEP_FAILED.search(line):
             error_idx = i
             break
+        if error_idx is None and ERROR_MARKER.search(line):
+            error_idx = i
     tail: list[str] = []
     if error_idx is not None:
         for line in reversed(lines[:error_idx]):
@@ -189,11 +196,27 @@ def parse_unhealthy_statuses(text: str) -> list[str]:
     return parse_job_log(text)[4]
 
 
+def _last_lines(tail: list[str]) -> list[str]:
+    """Pick the last `FINAL_LINES` lines of a job's tail, before any tox summary.
+
+    If the tail is nothing but a tox summary, its last lines are used as they are.
+    """
+    end = len(tail)
+    while end and TOX_SUMMARY.match(tail[end - 1]):
+        end -= 1
+    return tail[: end or len(tail)][-FINAL_LINES:]
+
+
 def build_job_signature(
     job_id: int, job_name: str, failed_step: str | None, log_text: str
 ) -> JobSignature:
     """Parse one job's log into its signature."""
     pytest_failures, go_failures, traceback_top_error, tail, statuses = parse_job_log(log_text)
+    # The last lines are only singled out when the parser found nothing better.
+    # When there are pytest or Go test failures or a traceback, those are the
+    # evidence, and the last lines are usually only the test runner's exit summary.
+    better_evidence = pytest_failures or go_failures or traceback_top_error
+    final_lines = [] if better_evidence else _last_lines(tail)
     return JobSignature(
         job_id=job_id,
         job_name=job_name,
@@ -201,6 +224,7 @@ def build_job_signature(
         pytest_failures=pytest_failures,
         go_failures=go_failures,
         traceback_top_error=traceback_top_error,
+        final_lines=final_lines,
         tail_excerpt=tail,
         unhealthy_statuses=statuses,
     )

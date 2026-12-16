@@ -491,6 +491,203 @@ class SignatureExtractionTests(unittest.TestCase):
         ])
         self.assertEqual(_signatures.parse_unhealthy_statuses(log), [])
 
+    def test_final_lines_are_the_last_lines_before_the_error_marker(self):
+        log = '\n'.join([
+            'Building',
+            'Looking for an interpreter... not found.',
+            'Packing',
+            'Packed',
+            '',
+            'Testing',
+            'No tests matched the filter.',
+            'Full log: /tmp/x.log',
+            '##[error]Process completed with exit code 1.',
+            'Cleaning up',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(
+            job.final_lines, ['Testing', 'No tests matched the filter.', 'Full log: /tmp/x.log']
+        )
+        # The whole tail is still there; final_lines repeats its end.
+        self.assertEqual(job.tail_excerpt[-3:], job.final_lines)
+        self.assertEqual(len(job.tail_excerpt), 7)
+
+    def test_final_lines_skip_the_tox_summary(self):
+        error = [
+            'error: No solution found when resolving dependencies',
+            '  cause: Because only ops<2.17 is available',
+            '         and you require ops>=2.17, your requirements are unsatisfiable.',
+        ]
+        summaries = {
+            'default': ['unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412'],
+            'verbose': [
+                'unit: 412 C exit 1 (0.15 seconds) /repo> uv pip install ops pid=412'
+                ' [tox/execute/api.py:308]',
+                '  [tox] unused config key(s): no_package',
+            ],
+            'several environments': [
+                'unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412',
+                '  lint: OK (1.20=setup[0.20]+cmd[1.00] seconds)',
+            ],
+        }
+        for name, summary in summaries.items():
+            with self.subTest(name):
+                log = '\n'.join([
+                    'Resolving',
+                    *error,
+                    *summary,
+                    '  unit: FAIL code 1 (0.17=setup[0.02]+cmd[0.15] seconds)',
+                    '  evaluation failed :( (0.21 seconds)',
+                    '##[error]Process completed with exit code 1.',
+                ])
+                job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+                self.assertEqual(job.final_lines, error)
+                # The summary is still in the tail.
+                self.assertIn('  evaluation failed :( (0.21 seconds)', job.tail_excerpt)
+
+    def test_final_lines_keep_an_error_from_tox_itself(self):
+        error = 'unit: 11718 E failed with /bin/bash is not allowed, use allowlist_externals'
+        log = '\n'.join([
+            error,
+            '  unit: FAIL code 1 (11.52 seconds)',
+            '  evaluation failed :( (11.60 seconds)',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.final_lines, [error])
+
+    def test_final_lines_are_the_tox_summary_when_there_is_nothing_else(self):
+        summary = ['  unit: FAIL code 1 (0.17 seconds)', '  evaluation failed :( (0.21 seconds)']
+        log = '\n'.join([*summary, '##[error]Process completed with exit code 1.'])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.final_lines, summary)
+
+    def test_the_tail_runs_past_an_annotation_to_where_the_step_failed(self):
+        log = '\n'.join([
+            'Linting',
+            '##[error]an annotation',
+            'Testing',
+            'No space left on device',
+            '##[error]Process completed with exit code 1.',
+            'Cleaning up',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(
+            job.tail_excerpt,
+            ['Linting', '##[error]an annotation', 'Testing', 'No space left on device'],
+        )
+        self.assertEqual(job.final_lines[-1], 'No space left on device')
+
+    def test_the_tail_includes_an_annotation_the_step_exits_on(self):
+        log = 'Merging\n##[error]merge it by hand\n##[error]Process completed with exit code 1.'
+        job = _signatures.build_job_signature(1, 'test', 'Merge main', log)
+        self.assertEqual(job.final_lines, ['Merging', '##[error]merge it by hand'])
+
+    def test_the_tail_ends_at_the_first_of_two_failed_steps(self):
+        log = '\n'.join([
+            'unit failed',
+            '##[error]Process completed with exit code 2.',
+            'static failed',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.tail_excerpt, ['unit failed'])
+
+    def test_the_tail_ends_at_the_first_marker_without_an_exit_code_line(self):
+        log = '\n'.join([
+            'Waiting',
+            '##[error]The action has timed out.',
+            'Cleaning up',
+            '##[error]The operation was canceled.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.tail_excerpt, ['Waiting'])
+
+    def test_final_lines_are_short_when_the_tail_is(self):
+        job = _signatures.build_job_signature(1, 'test', 'Run', 'only line\n##[error]boom')
+        self.assertEqual(job.final_lines, ['only line'])
+
+    def test_no_final_lines_without_an_error_marker(self):
+        job = _signatures.build_job_signature(1, 'test', 'Run', 'a\nb\nc')
+        self.assertEqual(job.final_lines, [])
+        self.assertEqual(job.tail_excerpt, [])
+
+    def test_final_lines_come_before_tail_excerpt_in_the_prompt_json(self):
+        job = _signatures.build_job_signature(1, 'test', 'Run', 'a\nb\n##[error]x')
+        keys = list(
+            json.loads(_signatures.build_run_signature('1', 'w', 'url', '', [job]).as_json())[
+                'jobs'
+            ][0]
+        )
+        self.assertEqual(keys.index('final_lines') + 1, keys.index('tail_excerpt'))
+
+    def test_empty_final_lines_are_left_out_of_the_prompt_json(self):
+        job = _signatures.build_job_signature(1, 'test', 'Run', 'a\nb\nc')
+        self.assertEqual(job.final_lines, [])
+        rendered = _signatures.build_run_signature('1', 'w', 'url', '', [job]).as_json()
+        self.assertNotIn('final_lines', rendered)
+        self.assertIn('tail_excerpt', json.loads(rendered)['jobs'][0])
+
+    def test_a_job_signature_built_without_final_lines_still_builds(self):
+        job = _models.JobSignature(
+            job_id=1,
+            job_name='test',
+            failed_step=None,
+            pytest_failures=[],
+            go_failures=[],
+            traceback_top_error=None,
+            tail_excerpt=['x'],
+        )
+        self.assertEqual(job.final_lines, [])
+
+    def test_no_final_lines_when_pytest_reports_failures(self):
+        log = '\n'.join([
+            'short test summary info',
+            'FAILED tests/test_x.py::test_a - AssertionError: x',
+            'integration: exit 1',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(len(job.pytest_failures), 1)
+        self.assertEqual(job.final_lines, [])
+        self.assertIn('integration: exit 1', job.tail_excerpt)
+
+    def test_no_final_lines_when_go_tests_fail(self):
+        log = '\n'.join([
+            '--- FAIL: TestFoo (0.01s)',
+            '    foo_test.go:9: got 1, want 2',
+            'FAIL',
+            'FAIL\texample.com/pkg\t0.102s',
+            'FAIL',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.go_failures, ['TestFoo'])
+        self.assertEqual(job.final_lines, [])
+
+    def test_final_lines_when_a_go_package_does_not_build(self):
+        log = '\n'.join([
+            './foo.go:7:2: undefined: bar',
+            'FAIL\texample.com/pkg [build failed]',
+            'FAIL',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.go_failures, [])
+        self.assertEqual(job.final_lines[0], './foo.go:7:2: undefined: bar')
+
+    def test_no_final_lines_when_there_is_a_traceback(self):
+        log = '\n'.join([
+            'Traceback (most recent call last):',
+            '  File "x.py", line 1, in <module>',
+            'ValueError: bad value',
+            'Error: Process exited with code 1',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run', log)
+        self.assertEqual(job.traceback_top_error, 'ValueError: bad value')
+        self.assertEqual(job.final_lines, [])
+
     def test_build_run_signature_matches_fixture_shape(self):
         jobs = [
             _signatures.build_job_signature(j.job_id, j.job_name, j.failed_step, '')
@@ -506,6 +703,65 @@ class SignatureExtractionTests(unittest.TestCase):
             list(json.loads(sig.as_json())),
             ['run_id', 'workflow_name', 'html_url', 'created_at', 'jobs'],
         )
+
+
+class PromptTests(unittest.TestCase):
+    def _signature(self, *logs: str) -> _models.RunSignature:
+        jobs = [
+            _signatures.build_job_signature(i, f'job {i}', 'Run tests', log)
+            for i, log in enumerate(logs, 1)
+        ]
+        return _signatures.build_run_signature('7', 'Weekly', 'url', '', jobs)
+
+    def test_final_lines_are_repeated_after_the_candidates(self):
+        signature = self._signature('early\nmiddle\nlate 1\nlate 2\nlate 3\n##[error]x')
+        _, user = _prompt.build_prompt('Weekly', 'url', signature, 'CANDIDATES')
+        heading = user.index('What each failed job printed last')
+        self.assertLess(user.index('CANDIDATES'), heading)
+        self.assertLess(heading, user.index('Produce the JSON envelope now.'))
+        section = user[heading:]
+        self.assertIn('- job 1:\n  > late 1\n  > late 2\n  > late 3\n', section)
+        self.assertNotIn('middle', section)
+
+    def test_only_jobs_with_final_lines_are_listed(self):
+        signature = self._signature('no marker here', 'last words\n##[error]x')
+        section = _prompt.render_final_lines(signature)
+        self.assertNotIn('job 1', section)
+        self.assertIn('- job 2:\n  > last words', section)
+
+    def test_no_final_lines_section_when_no_job_has_any(self):
+        signature = self._signature('no marker here')
+        _, user = _prompt.build_prompt('Weekly', 'url', signature, 'CANDIDATES')
+        self.assertEqual(_prompt.render_final_lines(signature), '')
+        self.assertNotIn('printed last', user)
+        self.assertIn('CANDIDATES\n\nProduce the JSON envelope now.', user)
+
+    def test_no_final_lines_section_when_every_job_has_pytest_failures(self):
+        log = 'short test summary info\nFAILED t.py::t - AssertionError: x\nexit 1\n##[error]x'
+        signature = self._signature(log, log)
+        _, user = _prompt.build_prompt('Weekly', 'url', signature, 'CANDIDATES')
+        self.assertNotIn('printed last', user)
+
+    def test_only_jobs_without_better_evidence_are_listed(self):
+        failing_test = (
+            'short test summary info\nFAILED t.py::t - AssertionError: x\nexit 1\n##[error]x'
+        )
+        signature = self._signature(failing_test, 'last words\n##[error]x')
+        section = _prompt.render_final_lines(signature)
+        self.assertNotIn('job 1', section)
+        self.assertIn('- job 2:\n  > last words', section)
+
+    def test_the_final_lines_section_says_how_to_read_them(self):
+        signature = self._signature('last words\n##[error]x')
+        section = _prompt.render_final_lines(signature)
+        self.assertIn('each job stopped here', section)
+        self.assertIn('carried on past', section)
+        self.assertLess(section.index('carried on past'), section.index('- job 1:'))
+
+    def test_the_system_prompt_does_not_mention_final_lines(self):
+        # The instruction lives in the final lines section, which only appears
+        # for jobs without better evidence, so other runs see no change.
+        self.assertNotIn('final_lines', _prompt.SYSTEM_PROMPT)
 
 
 class MarkerTests(unittest.TestCase):

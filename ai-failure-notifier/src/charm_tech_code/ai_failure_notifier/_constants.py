@@ -60,6 +60,9 @@ TS = re.compile(
 
 # Actions' own annotation for a failing step.
 ERROR_MARKER = re.compile(r'##\[error\]')
+# The one the runner prints when a `run:` step's script exits non-zero. Any
+# other marker may be an `::error::` annotation, which doesn't stop the step.
+STEP_FAILED = re.compile(r'##\[error\]Process completed with exit code')
 
 # The runner opens every step with "##[group]Run <script>", echoes the whole
 # `run:` block a line at a time, dumps the step's env, and closes with
@@ -135,6 +138,36 @@ STATUS_FIELDS = re.compile(
 # same thing, so a stuck deployment of a few apps fits well within this. When
 # there are more, error and failed ones are kept ahead of blocked ones.
 MAX_UNHEALTHY_STATUSES = 10
+
+# How many of the last lines before the job's first failed step ended are also
+# given on their own, as `final_lines`. When a job stops at a failing
+# command, that command's own last words are usually here, and in a 40-line
+# tail they are easy to pass over for an earlier line that only sounds like
+# an error. Three is enough for a message and the line or two of advice or
+# log path some tools print after it. With five, warnings printed just before
+# the real error were sometimes taken as the cause.
+FINAL_LINES = 3
+
+# The summary tox prints after the command it ran has failed. The command's own
+# last words are above it, so these lines are skipped at the end of the tail
+# when choosing `final_lines`. An error from tox itself, such as a command that
+# is not in `allowlist_externals`, doesn't match, and is kept.
+TOX_SUMMARY = re.compile(
+    r"""
+    ^\s*(?:
+        # "lint: exit 1 (0.05 seconds) ...", or "lint: 412 C exit 1 ..." with -v
+        \S+:[ ](?:\d+[ ][A-Z][ ])?exit[ ]-?\d+[ ]\(.*seconds\)
+        |
+        # "lint: FAIL code 1 (0.17 seconds)", one for each environment
+        \S+:[ ](?:OK|SKIP|FAIL(?:[ ]code[ ]-?\d+)?)[ ]\(.*seconds\)$
+        |
+        \[tox\][ ]unused[ ]config[ ]key\(s\):
+        |
+        evaluation[ ]failed[ ]:\(
+    )
+    """,
+    re.VERBOSE,
+)
 
 # A failing Go test, for example "--- FAIL: TestFoo (0.01s)".
 GO_FAIL = re.compile(r'^--- FAIL: (\S+)')
