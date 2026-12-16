@@ -164,6 +164,27 @@ def test_link_text_is_still_checked_beside_code(tmp_path: pathlib.Path):
 
 
 @pytest.mark.usefixtures('vale_binary')
+@pytest.mark.parametrize(
+    'text',
+    [
+        '```x``` is a code span.\n',
+        '- ```\n  example\n  ```\n',
+        '1. ```text\n   example\n   ```\n',
+        '<!-- Hidden.\n\n```text\nexample\n``` -->\n',
+    ],
+)
+def test_link_text_is_still_checked_after_code(tmp_path: pathlib.Path, text: str):
+    text = f'# Links\n\n{text}\nSee [here](https://example.com).\n'
+    assert 'CharmTech.LinkText' in _checks(tmp_path, text)
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_link_text_is_not_checked_in_a_fence_on_a_list_item_line(tmp_path: pathlib.Path):
+    text = '# Links\n\n- ```markdown\n  See [here](https://example.com).\n  ```\n'
+    assert 'CharmTech.LinkText' not in _checks(tmp_path, text)
+
+
+@pytest.mark.usefixtures('vale_binary')
 def test_link_text_is_not_checked_in_rest_literals(tmp_path: pathlib.Path):
     text = (
         'Title\n=====\n\n'

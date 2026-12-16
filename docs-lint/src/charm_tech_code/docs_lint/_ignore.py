@@ -36,7 +36,9 @@ RAW_CHECKS = frozenset({'CharmTech.LinkText'})
 # The directives whose content is code, as in `vale.ini`'s `BlockIgnores`.
 CODE_DIRECTIVES = frozenset({'code-block', 'code', 'sourcecode', 'prompt', 'terminal', 'toctree'})
 
-_MD_FENCE = re.compile(r' {0,3}(`{3,}|~{3,}|:{3,})(.*)$')
+# A fence can open on a list item's own line. The text after a backtick fence
+# can't have a backtick in it, or it is a code span at the start of a paragraph.
+_MD_FENCE = re.compile(r' {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})?(`{3,}(?!.*`)|~{3,}|:{3,})(.*)$')
 _MD_VALE_SWITCH = re.compile(r'\s*<!--\s*vale\s+(off|on)\s*-->\s*$')
 _MD_VALE_RULE = re.compile(r'\s*<!--\s*vale\s+(CharmTech(?:\.LinkText)?)\s*=\s*(NO|YES)\s*-->\s*$')
 _MD_CODE_SPAN = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
@@ -56,6 +58,7 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
     blocked: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     fence: str | None = None
+    opened = 0
     code = False
     off = False
     for number, line in enumerate(lines, start=1):
@@ -68,6 +71,7 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
         if match := _MD_FENCE.match(line):
             marker, info = match.groups()
             fence = marker
+            opened = number
             directive = _directive(info)
             if marker[0] == ':':
                 # A colon fence is an admonition unless it holds code.
@@ -87,6 +91,10 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
             blocked.add(number)
             continue
         spans[number] = [(m.start() + 1, m.end()) for m in _MD_CODE_SPAN.finditer(line)]
+    if fence is not None and code:
+        # A fence that never closes is more likely one this scan misread than
+        # code, and an alert the author can see is better than a lost one.
+        blocked.difference_update(range(opened, len(lines) + 1))
     return blocked, spans
 
 
