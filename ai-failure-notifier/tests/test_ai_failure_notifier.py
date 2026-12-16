@@ -505,7 +505,6 @@ class SignatureExtractionTests(unittest.TestCase):
             'Cleaning up',
         ])
         job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
-        self.assertEqual(_constants.FINAL_LINES, 3)
         self.assertEqual(
             job.final_lines, ['Testing', 'No tests matched the filter.', 'Full log: /tmp/x.log']
         )

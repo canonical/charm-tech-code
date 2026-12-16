@@ -144,7 +144,8 @@ MAX_UNHEALTHY_STATUSES = 10
 # command, that command's own last words are usually here, and in a 40-line
 # tail they are easy to pass over for an earlier line that only sounds like
 # an error. Three is enough for a message and the line or two of advice or
-# log path some tools print after it.
+# log path some tools print after it. With five, warnings printed just before
+# the real error were sometimes taken as the cause.
 FINAL_LINES = 3
 
 # The summary tox prints after the command it ran has failed. The command's own
