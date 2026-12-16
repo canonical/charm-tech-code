@@ -563,6 +563,47 @@ class SignatureExtractionTests(unittest.TestCase):
         job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
         self.assertEqual(job.final_lines, summary)
 
+    def test_the_tail_runs_past_an_annotation_to_where_the_step_failed(self):
+        log = '\n'.join([
+            'Linting',
+            '##[error]an annotation',
+            'Testing',
+            'No space left on device',
+            '##[error]Process completed with exit code 1.',
+            'Cleaning up',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(
+            job.tail_excerpt,
+            ['Linting', '##[error]an annotation', 'Testing', 'No space left on device'],
+        )
+        self.assertEqual(job.final_lines[-1], 'No space left on device')
+
+    def test_the_tail_includes_an_annotation_the_step_exits_on(self):
+        log = 'Merging\n##[error]merge it by hand\n##[error]Process completed with exit code 1.'
+        job = _signatures.build_job_signature(1, 'test', 'Merge main', log)
+        self.assertEqual(job.final_lines, ['Merging', '##[error]merge it by hand'])
+
+    def test_the_tail_ends_at_the_first_of_two_failed_steps(self):
+        log = '\n'.join([
+            'unit failed',
+            '##[error]Process completed with exit code 2.',
+            'static failed',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.tail_excerpt, ['unit failed'])
+
+    def test_the_tail_ends_at_the_first_marker_without_an_exit_code_line(self):
+        log = '\n'.join([
+            'Waiting',
+            '##[error]The action has timed out.',
+            'Cleaning up',
+            '##[error]The operation was canceled.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.tail_excerpt, ['Waiting'])
+
     def test_final_lines_are_short_when_the_tail_is(self):
         job = _signatures.build_job_signature(1, 'test', 'Run', 'only line\n##[error]boom')
         self.assertEqual(job.final_lines, ['only line'])

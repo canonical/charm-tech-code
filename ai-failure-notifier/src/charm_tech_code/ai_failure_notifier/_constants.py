@@ -60,6 +60,9 @@ TS = re.compile(
 
 # Actions' own annotation for a failing step.
 ERROR_MARKER = re.compile(r'##\[error\]')
+# The one the runner prints when a `run:` step's script exits non-zero. Any
+# other marker may be an `::error::` annotation, which doesn't stop the step.
+STEP_FAILED = re.compile(r'##\[error\]Process completed with exit code')
 
 # The runner opens every step with "##[group]Run <script>", echoes the whole
 # `run:` block a line at a time, dumps the step's env, and closes with
@@ -136,8 +139,8 @@ STATUS_FIELDS = re.compile(
 # there are more, error and failed ones are kept ahead of blocked ones.
 MAX_UNHEALTHY_STATUSES = 10
 
-# How many of the last lines before the job's first `##[error]` marker are
-# also given on their own, as `final_lines`. When a job stops at a failing
+# How many of the last lines before the job's first failed step ended are also
+# given on their own, as `final_lines`. When a job stops at a failing
 # command, that command's own last words are usually here, and in a 40-line
 # tail they are easy to pass over for an earlier line that only sounds like
 # an error. Three is enough for a message and the line or two of advice or

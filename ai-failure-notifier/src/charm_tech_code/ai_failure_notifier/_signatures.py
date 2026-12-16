@@ -31,6 +31,7 @@ from ._constants import (
     STATUS_FIELDS,
     STATUS_INFO,
     STATUS_INFO_END,
+    STEP_FAILED,
     TOX_SUMMARY,
     TRACEBACK_END,
     TS,
@@ -166,11 +167,15 @@ def parse_job_log(
             traceback_top_error = f'{m.group(1)}: {m.group(2).strip()}'
             break
 
+    # The tail ends where the first failed step did. A failure with no exit code
+    # line, such as a timeout, falls back to the first marker of any kind.
     error_idx = None
     for i, line in enumerate(lines):
-        if ERROR_MARKER.search(line):
+        if STEP_FAILED.search(line):
             error_idx = i
             break
+        if error_idx is None and ERROR_MARKER.search(line):
+            error_idx = i
     tail: list[str] = []
     if error_idx is not None:
         for line in reversed(lines[:error_idx]):
