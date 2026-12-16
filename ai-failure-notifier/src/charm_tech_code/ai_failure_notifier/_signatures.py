@@ -208,9 +208,10 @@ def build_job_signature(
     """Parse one job's log into its signature."""
     pytest_failures, go_failures, traceback_top_error, tail, statuses = parse_job_log(log_text)
     # The last lines are only singled out when the parser found nothing better.
-    # When there are pytest failures or a traceback, those are the evidence,
-    # and the last lines are usually only the test runner's exit summary.
-    final_lines = [] if pytest_failures or traceback_top_error else _last_lines(tail)
+    # When there are pytest or Go test failures or a traceback, those are the
+    # evidence, and the last lines are usually only the test runner's exit summary.
+    better_evidence = pytest_failures or go_failures or traceback_top_error
+    final_lines = [] if better_evidence else _last_lines(tail)
     return JobSignature(
         job_id=job_id,
         job_name=job_name,

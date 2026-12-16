@@ -50,11 +50,12 @@ class JobSignature:
     go_failures: list[str]
     traceback_top_error: str | None
     # The last few lines of `tail_excerpt`, before any tox summary, repeated on
-    # their own because they are what a failing command printed last. Empty when the job has pytest
-    # failures or a traceback, which are better evidence, and then left out of
-    # the prompt's JSON altogether (see `RunSignature.as_json`). Keyword-only so that
-    # it can sit before `tail_excerpt` in the prompt's JSON, and defaulted so
-    # that a caller built before the field existed still builds.
+    # their own because they are what a failing command printed last. Empty when
+    # the job has pytest or Go test failures or a traceback, which are better
+    # evidence, and then left out of the prompt's JSON altogether (see
+    # `RunSignature.as_json`). Keyword-only so that it can sit before
+    # `tail_excerpt` in the prompt's JSON, and defaulted so that a caller built
+    # before the field existed still builds.
     final_lines: list[str] = dataclasses.field(default_factory=list, kw_only=True)
     tail_excerpt: list[str]
     # Apps and units in error, failed or blocked, from the `Status(...)` a jubilant

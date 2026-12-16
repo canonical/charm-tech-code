@@ -612,6 +612,30 @@ class SignatureExtractionTests(unittest.TestCase):
         self.assertEqual(job.final_lines, [])
         self.assertIn('integration: exit 1', job.tail_excerpt)
 
+    def test_no_final_lines_when_go_tests_fail(self):
+        log = '\n'.join([
+            '--- FAIL: TestFoo (0.01s)',
+            '    foo_test.go:9: got 1, want 2',
+            'FAIL',
+            'FAIL\texample.com/pkg\t0.102s',
+            'FAIL',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.go_failures, ['TestFoo'])
+        self.assertEqual(job.final_lines, [])
+
+    def test_final_lines_when_a_go_package_does_not_build(self):
+        log = '\n'.join([
+            './foo.go:7:2: undefined: bar',
+            'FAIL\texample.com/pkg [build failed]',
+            'FAIL',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.go_failures, [])
+        self.assertEqual(job.final_lines[0], './foo.go:7:2: undefined: bar')
+
     def test_no_final_lines_when_there_is_a_traceback(self):
         log = '\n'.join([
             'Traceback (most recent call last):',
