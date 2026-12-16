@@ -513,6 +513,56 @@ class SignatureExtractionTests(unittest.TestCase):
         self.assertEqual(job.tail_excerpt[-3:], job.final_lines)
         self.assertEqual(len(job.tail_excerpt), 7)
 
+    def test_final_lines_skip_the_tox_summary(self):
+        error = [
+            'error: No solution found when resolving dependencies',
+            '  cause: Because only ops<2.17 is available',
+            '         and you require ops>=2.17, your requirements are unsatisfiable.',
+        ]
+        summaries = {
+            'default': ['unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412'],
+            'verbose': [
+                'unit: 412 C exit 1 (0.15 seconds) /repo> uv pip install ops pid=412'
+                ' [tox/execute/api.py:308]',
+                '  [tox] unused config key(s): no_package',
+            ],
+            'several environments': [
+                'unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412',
+                '  lint: OK (1.20=setup[0.20]+cmd[1.00] seconds)',
+            ],
+        }
+        for name, summary in summaries.items():
+            with self.subTest(name):
+                log = '\n'.join([
+                    'Resolving',
+                    *error,
+                    *summary,
+                    '  unit: FAIL code 1 (0.17=setup[0.02]+cmd[0.15] seconds)',
+                    '  evaluation failed :( (0.21 seconds)',
+                    '##[error]Process completed with exit code 1.',
+                ])
+                job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+                self.assertEqual(job.final_lines, error)
+                # The summary is still in the tail.
+                self.assertIn('  evaluation failed :( (0.21 seconds)', job.tail_excerpt)
+
+    def test_final_lines_keep_an_error_from_tox_itself(self):
+        error = 'unit: 11718 E failed with /bin/bash is not allowed, use allowlist_externals'
+        log = '\n'.join([
+            error,
+            '  unit: FAIL code 1 (11.52 seconds)',
+            '  evaluation failed :( (11.60 seconds)',
+            '##[error]Process completed with exit code 1.',
+        ])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.final_lines, [error])
+
+    def test_final_lines_are_the_tox_summary_when_there_is_nothing_else(self):
+        summary = ['  unit: FAIL code 1 (0.17 seconds)', '  evaluation failed :( (0.21 seconds)']
+        log = '\n'.join([*summary, '##[error]Process completed with exit code 1.'])
+        job = _signatures.build_job_signature(1, 'test', 'Run tests', log)
+        self.assertEqual(job.final_lines, summary)
+
     def test_final_lines_are_short_when_the_tail_is(self):
         job = _signatures.build_job_signature(1, 'test', 'Run', 'only line\n##[error]boom')
         self.assertEqual(job.final_lines, ['only line'])

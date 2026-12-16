@@ -144,6 +144,27 @@ MAX_UNHEALTHY_STATUSES = 10
 # log path some tools print after it.
 FINAL_LINES = 3
 
+# The summary tox prints after the command it ran has failed. The command's own
+# last words are above it, so these lines are skipped at the end of the tail
+# when choosing `final_lines`. An error from tox itself, such as a command that
+# is not in `allowlist_externals`, doesn't match, and is kept.
+TOX_SUMMARY = re.compile(
+    r"""
+    ^\s*(?:
+        # "lint: exit 1 (0.05 seconds) ...", or "lint: 412 C exit 1 ..." with -v
+        \S+:[ ](?:\d+[ ][A-Z][ ])?exit[ ]-?\d+[ ]\(.*seconds\)
+        |
+        # "lint: FAIL code 1 (0.17 seconds)", one for each environment
+        \S+:[ ](?:OK|SKIP|FAIL(?:[ ]code[ ]-?\d+)?)[ ]\(.*seconds\)$
+        |
+        \[tox\][ ]unused[ ]config[ ]key\(s\):
+        |
+        evaluation[ ]failed[ ]:\(
+    )
+    """,
+    re.VERBOSE,
+)
+
 # A failing Go test, for example "--- FAIL: TestFoo (0.01s)".
 GO_FAIL = re.compile(r'^--- FAIL: (\S+)')
 

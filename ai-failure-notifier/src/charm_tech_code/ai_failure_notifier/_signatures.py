@@ -31,6 +31,7 @@ from ._constants import (
     STATUS_FIELDS,
     STATUS_INFO,
     STATUS_INFO_END,
+    TOX_SUMMARY,
     TRACEBACK_END,
     TS,
 )
@@ -190,6 +191,17 @@ def parse_unhealthy_statuses(text: str) -> list[str]:
     return parse_job_log(text)[4]
 
 
+def _last_lines(tail: list[str]) -> list[str]:
+    """Pick the last `FINAL_LINES` lines of a job's tail, before any tox summary.
+
+    If the tail is nothing but a tox summary, its last lines are used as they are.
+    """
+    end = len(tail)
+    while end and TOX_SUMMARY.match(tail[end - 1]):
+        end -= 1
+    return tail[: end or len(tail)][-FINAL_LINES:]
+
+
 def build_job_signature(
     job_id: int, job_name: str, failed_step: str | None, log_text: str
 ) -> JobSignature:
@@ -198,7 +210,7 @@ def build_job_signature(
     # The last lines are only singled out when the parser found nothing better.
     # When there are pytest failures or a traceback, those are the evidence,
     # and the last lines are usually only the test runner's exit summary.
-    final_lines = [] if pytest_failures or traceback_top_error else tail[-FINAL_LINES:]
+    final_lines = [] if pytest_failures or traceback_top_error else _last_lines(tail)
     return JobSignature(
         job_id=job_id,
         job_name=job_name,
