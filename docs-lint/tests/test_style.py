@@ -185,6 +185,34 @@ def test_link_text_is_not_checked_in_a_fence_on_a_list_item_line(tmp_path: pathl
 
 
 @pytest.mark.usefixtures('vale_binary')
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        (':::{note}\nWrite `[here](x)` to show it.\n:::\n', set()),
+        (':::{note}\n```markdown\nSee [here](x).\n```\n:::\n', set()),
+        (
+            ':::{note}\n<!-- vale off -->\n\nSee [here](x).\n\n<!-- vale on -->\n\n'
+            'See [here](y).\n:::\n',
+            {8},
+        ),
+        ('<!-- vale off -->\n\n:::{note}\nSee [here](x).\n:::\n\n<!-- vale on -->\n', set()),
+        (
+            '<!-- vale off -->\n\n:::{note}\nSee [here](x).\n\n<!-- vale on -->\n:::\n\n'
+            'See [here](y).\n',
+            {9},
+        ),
+    ],
+)
+def test_link_text_in_an_admonition_is_read_like_other_text(
+    tmp_path: pathlib.Path, text: str, expected: set[int]
+):
+    path = tmp_path / 'snippet.md'
+    path.write_text(text, encoding='utf-8')
+    alerts = run_vale(['snippet.md'], cwd=tmp_path)
+    assert {a.line for a in alerts if a.check == 'CharmTech.LinkText'} == expected
+
+
+@pytest.mark.usefixtures('vale_binary')
 def test_link_text_is_not_checked_in_rest_literals(tmp_path: pathlib.Path):
     text = (
         'Title\n=====\n\n'

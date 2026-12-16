@@ -70,16 +70,16 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
             continue
         if match := _MD_FENCE.match(line):
             marker, info = match.groups()
+            directive = _directive(info)
+            if marker[0] == ':' and directive not in CODE_DIRECTIVES:
+                # A colon fence is an admonition unless it holds code, and what
+                # is inside is read like any other text.
+                continue
             fence = marker
             opened = number
-            directive = _directive(info)
-            if marker[0] == ':':
-                # A colon fence is an admonition unless it holds code.
-                code = directive in CODE_DIRECTIVES
-            else:
-                # A backtick or tilde fence is code unless it is a directive
-                # (such as a note) that holds prose.
-                code = directive is None or directive in CODE_DIRECTIVES
+            # A backtick or tilde fence is code unless it is a directive (such
+            # as a note) that holds prose.
+            code = directive is None or directive in CODE_DIRECTIVES
             if code:
                 blocked.add(number)
             continue
