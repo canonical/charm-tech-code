@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
 import subprocess
 
@@ -39,6 +40,9 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
     """A repository whose `origin/main` has a page with an existing Latin abbreviation."""
     for name in ('GITHUB_BASE_REF', 'GITHUB_ACTIONS'):
         monkeypatch.delenv(name, raising=False)
+    # Leave the developer's own git settings out, such as signing commits.
+    monkeypatch.setenv('GIT_CONFIG_GLOBAL', os.devnull)
+    monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
     _git(tmp_path, 'init', '-q', '-b', 'main')
     docs = tmp_path / 'docs'
     docs.mkdir()
