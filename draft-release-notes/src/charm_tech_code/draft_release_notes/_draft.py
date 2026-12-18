@@ -145,6 +145,7 @@ def user_prompt(
     commits: str = '',
     newest: str | None = None,
     public_api: str = '',
+    facts: str = '',
 ) -> str:
     """Return the user message: everything about this particular release.
 
@@ -160,6 +161,11 @@ def user_prompt(
     always where a charm imports them from, and without this the model can
     only guess, or ask: the 3.10.0 draft asked whether `ProxyConfig` was in
     `ops.testing`.
+
+    `facts` is whatever else the caller wants the model to treat as true, as
+    text, such as the parts of the reference documentation the changes touch.
+    The charmlint 0.6.0 draft asked what a new rule checks for, and whether a
+    warning changes the exit code, and its documentation says both.
     """
     parts = [
         '# This release',
@@ -179,6 +185,8 @@ def user_prompt(
         parts += ['', '# The commit messages for this release', '', commits.strip()]
     if public_api.strip():
         parts += ['', '# The public API at this release', '', public_api.strip()]
+    if facts.strip():
+        parts += ['', '# Facts about the project at this release', '', facts.strip()]
     if exemplars.strip():
         parts += ['', '# Exemplar releases', '', exemplars.strip()]
     return '\n'.join(parts) + '\n'
