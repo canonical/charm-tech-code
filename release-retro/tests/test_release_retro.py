@@ -1,0 +1,265 @@
+# Copyright 2026 Canonical Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+from __future__ import annotations
+
+from charm_tech_code.release_retro import _changes, _ci, _discussion, _github, _notes, _report
+
+BODY = """Some text for reviewers.
+
+<!-- release-title:start -->
+
+assorted fixes
+
+<!-- release-title:end -->
+
+<!-- release-notes:start -->
+
+First paragraph.
+
+Second paragraph.
+
+<!-- release-notes:end -->
+"""
+
+
+def test_between_markers():
+    assert _notes.between_markers(BODY, 'title') == 'assorted fixes'
+    assert _notes.between_markers(BODY, 'notes') == 'First paragraph.\n\nSecond paragraph.'
+    assert _notes.between_markers('no markers here', 'notes') is None
+
+
+def test_paragraphs_keep_a_fenced_block_whole():
+    text = 'Before.\n\n```python\na = 1\n\nb = 2\n```\n\nAfter.'
+    assert _notes.paragraphs(text) == ['Before.', '```python\na = 1\n\nb = 2\n```', 'After.']
+
+
+def test_compare_finds_edits_cuts_and_additions():
+    draft = 'Same.\n\nThis sentence is reworded a little.\n\nThis one goes.'
+    final = 'Same.\n\nThis sentence is reworded a bit.\n\nSomething completely different and new.'
+    changes = _notes.compare(draft, final)
+    assert [change.kind for change in changes] == ['edited', 'cut', 'added']
+    assert changes[0].final == 'This sentence is reworded a bit.'
+    assert changes[1].draft == 'This one goes.'
+    assert changes[2].final == 'Something completely different and new.'
+
+
+def test_compare_pairs_a_paragraph_that_was_moved_and_trimmed():
+    draft = 'A is new. **Unsure: what does A do?**\n\nB is new.\n\nC is new.'
+    final = 'B is new.\n\nC is new.\n\nA is new.'
+    changes = _notes.compare(draft, final)
+    assert [(change.kind, change.final) for change in changes] == [('edited', 'A is new.')]
+
+
+def test_compare_of_identical_notes_is_empty():
+    assert _notes.compare('One.\n\nTwo.', 'One.\n\nTwo.') == []
+
+
+# A diff's context lines start with a space, so the blank ones are a lone
+# space, which a triple-quoted string would hide.
+PATCH = '\n'.join([
+    '@@ -2,8 +2,7 @@',
+    ' ## Breaking Changes',
+    ' ',
+    '-* Feat: Overlay the keys ([#1](u))',
+    '-* Fix: Leave `departed` units out ([#2](u))',
+    '+* Overlay the keys ([#1](u))',
+    '+* Leave departed units out ([#2](u))',
+    ' ',
+    ' ## Features',
+    ' ',
+    '-* Run events in a worker ([#3](u))',
+    '-* Compare the whole JujuVersion ([#4](u))',
+    '+* Compare the whole `JujuVersion` ([#4](u))',
+    ' * Unchanged ([#5](u))',
+    '-* Say to approve the workflows ([#6](u))',
+    '+* Say how to approve the workflows ([#6](u))',
+    '+* Something new ([#7](u))',
+    '',
+    '',
+])
+
+
+def test_changelog_edits_are_classified():
+    edits = _changes.from_patch(PATCH)
+    assert [(edit.kind, edit.before is None, edit.after is None) for edit in edits] == [
+        ('type prefix', False, False),
+        ('type prefix and backticks', False, False),
+        ('cut', False, True),
+        ('backticks', False, False),
+        ('reworded', False, False),
+        ('added', True, False),
+    ]
+
+
+def test_classify():
+    assert _changes.classify('* Use JujuVersion', '* Use `JujuVersion`') == 'backticks'
+    assert _changes.classify('* Feat: Add it', '* Add it') == 'type prefix'
+    assert _changes.classify('* Add it', '* Add that') == 'reworded'
+
+
+LOG = (
+    '2026-12-17T22:43:47.8491870Z '
+    '=========================== short test summary info ============================\n'
+    '2026-12-17T22:43:47.8494071Z '
+    'FAILED testing/tests/test_worker.py::test_too_long[a-b]\n'
+    '2026-12-17T22:43:47.8494071Z '
+    'ERROR test/test_x.py::TestX::test_y - RuntimeError: no\n'
+    '2026-12-17T22:43:47.8494071Z '
+    'FAILED testing/tests/test_worker.py::test_too_long[a-b]\n'
+    '2026-12-17T22:43:47.8497008Z '
+    '=========== 1 failed, 3132 passed, 148 skipped in 229.77s (0:03:49) ============\n'
+    '2026-12-17T22:43:48.2931001Z '
+    '##[error]Process completed with exit code 1.\n'
+)
+
+
+def test_failed_tests_are_read_from_the_summary():
+    assert _ci.failed_tests(LOG) == [
+        'testing/tests/test_worker.py::test_too_long[a-b]',
+        'test/test_x.py::TestX::test_y',
+    ]
+
+
+def test_failure_reason_is_the_last_error_line():
+    log = (
+        '2026-12-17T22:11:33.7962540Z ERROR failed to bootstrap model\n'
+        '2026-12-17T22:11:33.7975461Z level=ERROR msg="concierge failed"\n'
+        '2026-12-17T22:11:33.8045609Z ##[error]Process completed with exit code 1.\n'
+    )
+    assert _ci.failure_reason(log) == 'level=ERROR msg="concierge failed"'
+    assert _ci.failure_reason('nothing went wrong') == ''
+
+
+def test_test_name():
+    assert _ci.test_name('a/b.py::TestX::test_y[1-2]') == 'test_y'
+
+
+def test_suggestion_only():
+    assert _discussion.is_suggestion_only('```suggestion\n* A line\n```')
+    assert _discussion.is_suggestion_only('```suggestion\r\n```')
+    assert not _discussion.is_suggestion_only('Why?\n\n```suggestion\n```')
+
+
+def _user(login: str, kind: str = 'User') -> dict:
+    return {'login': login, 'type': kind}
+
+
+def test_remarks_leave_out_bots_and_bare_suggestions():
+    comments = [
+        {
+            'user': _user('github-actions[bot]', 'Bot'),
+            'created_at': '1',
+            'html_url': 'c1',
+            'body': '## Hyrum: report',
+        },
+        {'user': _user('alice'), 'created_at': '3', 'html_url': 'c2', 'body': 'Looks good.'},
+    ]
+    reviews = [
+        {'user': _user('bob'), 'submitted_at': '2', 'html_url': 'r1', 'body': 'One thing.'},
+        {'user': _user('bob'), 'submitted_at': '4', 'html_url': 'r2', 'body': ''},
+    ]
+    inline = [
+        {
+            'user': _user('alice'),
+            'created_at': '5',
+            'html_url': 'i1',
+            'body': '```suggestion\nx\n```',
+            'path': 'CHANGES.md',
+        },
+        {
+            'user': _user('alice'),
+            'created_at': '0',
+            'html_url': 'i2',
+            'body': 'Cut this.',
+            'path': 'CHANGES.md',
+        },
+    ]
+    remarks, suggestions = _discussion.remarks(comments, reviews, inline)
+    assert [remark.url for remark in remarks] == ['i2', 'r1', 'c2']
+    assert remarks[0].path == 'CHANGES.md'
+    assert suggestions == 1
+    assert _discussion.bot_reports(comments) == [('Hyrum: report', 'c1')]
+
+
+def test_documents_splits_concatenated_pages():
+    assert _github._documents('[1, 2][3]\n{"a": [4]}\n') == [[1, 2], [3], {'a': [4]}]
+
+
+def test_render():
+    retro = _report.Retro(
+        repo='canonical/operator',
+        number=1,
+        url='https://github.com/canonical/operator/pull/1',
+        version='1.2.3',
+        draft_title='a title',
+        final_title='a better title',
+        draft_notes='Kept.\n\nGone.',
+        final_notes='Kept.',
+        release_url='https://example.com/release',
+        release_has_notes=False,
+        changelog=[_changes.LineEdit('backticks', '* Use X', '* Use `X`')],
+        remarks=[_discussion.Remark('alice', 'https://example.com/c', 'Why?')],
+        suggestions=2,
+        bot_reports=[],
+        failures=[
+            _ci.Failure(
+                'ops Tests',
+                'release-prep-1.2.3',
+                'https://example.com/r',
+                1,
+                'test',
+                ('a.py::test_b',),
+                True,
+            ),
+            _ci.Failure(
+                'Integration',
+                'release-prep-1.2.3',
+                'https://example.com/i',
+                1,
+                'k8s',
+                (),
+                False,
+                'bootstrap failed',
+            ),
+        ],
+        issues={'test_b': [(42, 'test_b is flaky')]},
+        history={'a.py::test_b': []},
+        history_since='2026-12-01',
+    )
+    report = _report.render(retro)
+    assert '> a better title' in report
+    assert '### Cut\n\n> Gone.' in report
+    assert "doesn't contain the notes as merged" in report
+    assert '- * Use X\n+ * Use `X`' in report
+    assert 'There were also 2 suggested edits' in report
+    assert 'Tracked in #42 (test_b is flaky).' in report
+    assert 'It has not failed anywhere else since 2026-12-01.' in report
+    assert 'The last error was: `bootstrap failed`' in report
+
+
+def _failure(test: str, branch: str) -> _ci.Failure:
+    return _ci.Failure('ops Tests', branch, 'https://example.com', 1, 'test', (test,), False)
+
+
+def test_repeat_failures_are_on_more_than_one_branch():
+    history = {
+        'a.py::test_often': [_failure('a.py::test_often', b) for b in ('main', 'x', 'y')],
+        'a.py::test_twice': [_failure('a.py::test_twice', b) for b in ('main', 'x')],
+        'a.py::test_one_branch': [_failure('a.py::test_one_branch', 'x')] * 5,
+        'a.py::test_on_release': [_failure('a.py::test_on_release', b) for b in ('main', 'x')],
+    }
+    assert _report.repeat_failures(history, exclude={'a.py::test_on_release'}) == [
+        'a.py::test_often',
+        'a.py::test_twice',
+    ]
