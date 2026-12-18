@@ -106,6 +106,16 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        '--facts',
+        default=None,
+        metavar='PATH',
+        help=(
+            'Facts about the project at this release, as text, such as the parts of its '
+            'reference documentation that the changes touch. The model uses them to '
+            'answer what the commit messages leave open. Optional.'
+        ),
+    )
+    parser.add_argument(
         '--docs-url',
         default=None,
         metavar='URL',
@@ -235,6 +245,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         commits=commits,
         newest=args.newest_release,
         public_api=pathlib.Path(args.public_api).read_text() if args.public_api else '',
+        facts=pathlib.Path(args.facts).read_text() if args.facts else '',
     )
     # The second draft is asked for at the same time as the first, so that the
     # run takes about as long as it would for one; the first is asked for on

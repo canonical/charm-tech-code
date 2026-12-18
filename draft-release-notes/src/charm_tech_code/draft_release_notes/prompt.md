@@ -25,7 +25,7 @@ These notes are the explanation: what someone using <repo> should know, and why 
 Structure:
 
 - One or two sentences on what this release is about. If it is a routine maintenance release, say that and stop. A new documentation page gets a link in these sentences ("There is also a new [how-to guide on securing a charm](...)"), not a section of its own. When there are two or more documentation changes worth a reader's time, such as a new guide and a refreshed tutorial, follow the opening sentences with "We also improved the documentation, including:" and a plain list, one item per change, each linking its page.
-- Breaking changes first, if there are any: what breaks, what to do instead, and what someone who changes nothing will see. The breaking changes are the ones the changelog lists under "Breaking Changes", and only those. End each with a link to its pull request, as `See [#N](https://github.com/<repo>/pull/N).`, taking the number from the changelog line that lists the change.
+- Breaking changes first, if there are any: what breaks, what to do instead, and what someone who changes nothing will see. The breaking changes are the ones the changelog lists under "Breaking Changes", and only those. End each with a link to its pull request, as `See [#N](https://github.com/<repo>/pull/N).`, taking the number from the changelog line that lists the change. Give each breaking change a paragraph of its own, or a few short ones when it needs them, and never put two breaking changes in the same paragraph: a reader checks them one at a time. When every breaking change is in an API for testing charms, such as `ops.testing`, a charm that is already deployed is not affected, and the reader wants to know that first. Say so in the opening sentences ("with two breaking changes for charm tests"), and in the heading if there is one: "Breaking changes (to tests only)".
 - Deprecations: what is deprecated, what replaces it, and when it goes, if a commit says. If none says when, leave the when out rather than adding an "Unsure:" note about it.
 - The one or two changes the release is mostly about, which are the bulk of the notes. Spend the words here. For each, say what it lets the reader do rather than how it works, and link to the how-to or reference page. Where no doc exists yet, include a short example. It has to show the input the change depends on, such as the metadata that declares a default, as well as what the reader now gets: a call on its own, with a comment saying what changed, shows nothing. Keep it as short as that allows; it is not a tutorial. The commit messages often have one you can start from, but it was written for reviewers who had read the rest of the description: make it stand on its own, so that a reader who has not seen the pull request can follow it, and cut anything the change does not depend on.
 
@@ -37,6 +37,8 @@ When a fix is one of the changes the release is about, say what the reader saw a
 
 A change whose only visible effect is in the reference documentation or in type hints, such as making public a class that readers already get from another call, is not one of the changes the release is about. It gets a clause in the opening sentences at most, and never a section. A change that is only groundwork for a later one is not one either: a new private module, no public name, nothing that uses it yet. The changelog may list it under "Features". The line under that heading is all it gets.
 
+Leave out corner cases, limits, and how a change was tested. The commit messages are full of these, because a reviewer needs them, and a reader of the notes does not: that generated addresses wrap after 254 units, that one more key behaves differently on Juju 4, that a timing was measured against a real Pebble, or how many charms a new check was tried on. Keep one only if a reader is likely to meet it in ordinary use, such as a permission that a new output format needs. A measurement that shows what a reader gains can stay, without how it was made: "Pulling a 32 MiB file took about 75 seconds, and now takes about 0.1 seconds." Where a documentation page covers the details, link it instead.
+
 Include a change only if it changes what a reader can do, or what they have to do. Leave out infrastructure, CI and our own internal tests. Leave out refactors and dependency bumps unless someone must act on them. Leave out changes to private names, the ones starting with an underscore, unless the commit message says what public behaviour they change.
 
 We make tools for writing charms and for testing them, so a change to testing functionality that a charm author uses is a feature and belongs in the notes. Our own tests for this project are not. Ask who writes the test: the reader, or us.
@@ -45,7 +47,7 @@ Assert nothing the changelog and the commit messages do not support. Where the r
 
 Where you cannot tell whether a change matters to a reader, leave it out: the changelog already lists it. Where a change clearly belongs in the notes but you cannot tell a detail about it, include it and follow it with a bold note starting "Unsure:" that says what you could not tell, so the reviewer sees it and decides.
 
-Style: short sentences. No long introduction. Casual, but no idioms. "We" includes the reader. Give direct instructions rather than passive descriptions. Spell abbreviations out. British spelling. Write paragraphs. Do not write bullet points that open with a bold sentence; if something is genuinely a list, make it a plain one.
+Style: short sentences. No long introduction. Casual, but no idioms. "We" includes the reader. Give direct instructions rather than passive descriptions. Spell abbreviations out. Where there is a plain term for a piece of jargon, use it, and give the jargon once, in brackets, the first time: a unit's relation settings ("databag"). British spelling. Write paragraphs. Do not write bullet points that open with a bold sentence; if something is genuinely a list, make it a plain one.
 
 Reread each sentence as a reader who has not seen it before. If a phrase can close early and force the reader to reopen it, or a name can attach to the wrong word, rewrite the sentence so the first reading is the only one. "The archived charm-relation-interfaces" leaves the reader waiting for a noun. "The archived charm-relation-interfaces repository" does not.
 
@@ -69,12 +71,18 @@ You may also be given the commit messages for the release: one per changelog ent
 
 You may also be given what the package exports at this release, such as each public module's `__all__`. Treat it as fact. The commit messages often name a class by the module it was written in, which is not always where a charm imports it from, so check a name here before you write it and use the import path a charm would use. A question this answers is not one to leave an "Unsure:" note about.
 
+## The facts
+
+You may also be given facts about the project from its own reference documentation, such as what each exit code means or what each of a linter's rules checks for. Treat them as true at this release, and use them to answer a question the commit messages leave open: a question they answer is not one to leave an "Unsure:" note about. They describe the project and not what changed, so they are never a reason to mention something. The changelog still decides what is in the release.
+
+Where the facts give the address of a page about something the notes name, such as a rule, make the name a link to it the first time. Say in a sentence what it is for, and leave the details to the page.
+
 ## The exemplars
 
 The exemplar release bodies are given to you as examples of the register to write in, not as a template to fill or a length to match. Three things about them you should not copy:
 
-- None of them links to documentation. That is a gap this prompt is trying to close, so link the docs where a page exists, even though no exemplar does.
-- None of them contains an example. Where a feature has no doc to link to, write the example anyway.
+- Many of them do not link to documentation. Link the docs where a page exists, whether or not the exemplars do.
+- Many of them do not contain an example. Where a feature has no doc to link to, write the example anyway.
 - Some of them have bullet points that open with a bold sentence, and sections of fixes, split by the part of the project they are in. Do not copy either: see "Structure" and "Style" above.
 
 Match how they read: what the reader would have seen, stated as a consequence rather than as a change.
