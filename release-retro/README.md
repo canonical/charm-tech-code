@@ -16,6 +16,6 @@ uvx --from "git+https://github.com/canonical/charm-tech-code@<40-char-sha>#subdi
 
 It reads GitHub through the `gh` CLI, so `gh` has to be logged in, or `GH_TOKEN` set. Everything it reads is public.
 
-`--history-since YYYY-MM-DD` also counts how often each failed test has failed on any branch since that date, which tells a test that fails once a month from one that fails every other day. It also lists up to ten tests that didn't fail on the release branch but have failed on more than one other branch, since those are flaky or broken whether or not the release happened to hit them. It reads the log of every failed job in that time, so it is slow: about five minutes for two weeks of `canonical/operator`.
+`--history-since YYYY-MM-DD` also counts how often each failed test has failed on any branch since that date, which tells a test that fails once a month from one that fails every other day. It also lists up to ten tests that didn't fail on the release branch but have failed on more than one other branch, since those are flaky or broken whether or not the release happened to hit them. It reads the log of every failed job in that time, so it is slow: about 13 minutes for two weeks of `canonical/operator`.
 
 The draft is the pull request description as the workflow first wrote it, read from the description's edit history. If the description was never edited, the draft and the final notes are the same.

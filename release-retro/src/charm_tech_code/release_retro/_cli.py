@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import datetime
 import pathlib
 import sys
 from collections.abc import Sequence
@@ -50,6 +51,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         '--history-since',
+        type=datetime.date.fromisoformat,
         default=None,
         metavar='YYYY-MM-DD',
         help=(
@@ -71,7 +73,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-def gather(repo: str, number: int, history_since: str | None = None) -> _report.Retro:
+def gather(repo: str, number: int, history_since: datetime.date | None = None) -> _report.Retro:
     """Read everything the report needs from GitHub."""
     pr = _github.api(f'repos/{repo}/pulls/{number}')
     branch = pr['head']['ref']
@@ -99,8 +101,9 @@ def gather(repo: str, number: int, history_since: str | None = None) -> _report.
     release_url, release_has_notes = _release(repo, version, final_notes)
 
     history = None
+    incomplete: list[datetime.date] = []
     if history_since is not None:
-        history = _history(repo, history_since)
+        history, incomplete = _history(repo, history_since)
         tests.update(_report.repeat_failures(history, exclude=tests))
     issues = {
         name: _ci.open_issues(repo, name) for name in sorted({_ci.test_name(t) for t in tests})
@@ -124,7 +127,8 @@ def gather(repo: str, number: int, history_since: str | None = None) -> _report.
         failures=failures,
         issues=issues,
         history=history,
-        history_since=history_since,
+        history_since=None if history_since is None else str(history_since),
+        history_incomplete=[str(day) for day in incomplete],
     )
 
 
@@ -164,10 +168,18 @@ def _release(repo: str, version: str, notes: str | None) -> tuple[str | None, bo
     return None, None
 
 
-def _history(repo: str, since: str) -> dict[str, list[_ci.Failure]]:
-    """Return where each test has failed since a date, across every branch and workflow."""
+def _history(
+    repo: str, since: datetime.date
+) -> tuple[dict[str, list[_ci.Failure]], list[datetime.date]]:
+    """Return where each test has failed since a date, across every branch and workflow.
+
+    The second value is the days that may be incomplete.
+    """
+    # GitHub's dates are in UTC.
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    failures, incomplete = _ci.failures_between(repo, since, today)
     seen: dict[str, list[_ci.Failure]] = collections.defaultdict(list)
-    for failure in _ci.failures(repo, f'created=>={since}'):
+    for failure in failures:
         for test in failure.tests:
             seen[test].append(failure)
-    return seen
+    return seen, incomplete

@@ -13,9 +13,19 @@
 # limitations under the License.
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
-from charm_tech_code.release_retro import _changes, _ci, _discussion, _github, _notes, _report
+from charm_tech_code.release_retro import (
+    _changes,
+    _ci,
+    _cli,
+    _discussion,
+    _github,
+    _notes,
+    _report,
+)
 
 BODY = """Some text for reviewers.
 
@@ -194,6 +204,53 @@ def test_a_log_that_cannot_be_read_is_reported(monkeypatch: pytest.MonkeyPatch):
     report = _report.render(retro)
     assert "but its log couldn't be read: `gh api logs failed: gh: Not Found" in report
     assert 'before pytest reported anything' not in report
+
+
+def test_history_is_read_a_day_at_a_time(monkeypatch: pytest.MonkeyPatch):
+    paths: list[str] = []
+
+    def api(path: str, *, paginate: bool = False) -> dict:
+        paths.append(path)
+        runs = 1000 if 'created=2026-12-01' in path else 999
+        return {'workflow_runs': [{'run_attempt': 1, 'conclusion': 'success'}] * runs}
+
+    monkeypatch.setattr(_github, 'api', api)
+    found, incomplete = _ci.failures_between(
+        'canonical/operator', datetime.date(2026, 11, 30), datetime.date(2026, 12, 2)
+    )
+    assert paths == [
+        f'repos/canonical/operator/actions/runs?created={day}&per_page=100'
+        for day in ('2026-11-30', '2026-12-01', '2026-12-02')
+    ]
+    assert found == []
+    assert incomplete == [datetime.date(2026, 12, 1)]
+
+
+def test_history_goes_up_to_today(monkeypatch: pytest.MonkeyPatch):
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    failure = _failure('a.py::test_b', 'main')
+    ranges: list[tuple[datetime.date, datetime.date]] = []
+
+    def failures_between(repo: str, first: datetime.date, last: datetime.date):
+        ranges.append((first, last))
+        return [failure], [first]
+
+    monkeypatch.setattr(_ci, 'failures_between', failures_between)
+    since = datetime.date(2026, 12, 1)
+    assert _cli._history('canonical/operator', since) == ({'a.py::test_b': [failure]}, [since])
+    assert ranges[0][0] == since
+    # The date can change while the test runs.
+    assert ranges[0][1] - today <= datetime.timedelta(days=1)
+    assert ranges[0][1] >= today
+
+
+def test_incomplete_days_are_reported():
+    retro = _retro(failures=[])
+    assert 'at most 1,000 runs' not in _report.render(retro)
+    retro.history = {}
+    retro.history_since = '2026-12-01'
+    retro.history_incomplete = ['2026-12-01', '2026-12-03']
+    assert 'failures on 2026-12-01, 2026-12-03.' in _report.render(retro)
 
 
 def test_text_allows_escape_codes(monkeypatch: pytest.MonkeyPatch):

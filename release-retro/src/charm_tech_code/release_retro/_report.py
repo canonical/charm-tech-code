@@ -43,6 +43,7 @@ class Retro:
     issues: dict[str, list[tuple[int, str]]]
     history: dict[str, list[_ci.Failure]] | None = None
     history_since: str | None = None
+    history_incomplete: list[str] = dataclasses.field(default_factory=list)
 
 
 def render(retro: Retro) -> str:
@@ -168,15 +169,24 @@ def _failures(retro: Retro) -> str:
     lines = ['## Failed checks on the release branch']
     if not retro.failures:
         lines.append('Nothing failed, including attempts that were retried.')
-        lines.extend(_repeats(retro))
+        lines.extend([*_repeats(retro), *_incomplete(retro)])
         return '\n\n'.join(lines)
     for title, recovered in (('Passed when retried', True), ('Still failing', False)):
         group = [failure for failure in retro.failures if failure.recovered is recovered]
         if not group:
             continue
         lines.append(f'### {title}\n\n' + '\n'.join(_failure_lines(retro, group)))
-    lines.extend(_repeats(retro))
+    lines.extend([*_repeats(retro), *_incomplete(retro)])
     return '\n\n'.join(lines)
+
+
+def _incomplete(retro: Retro) -> list[str]:
+    if not retro.history_incomplete:
+        return []
+    return [
+        'GitHub returns at most 1,000 runs for a day, so the counts may leave out some of '
+        f'the failures on {", ".join(retro.history_incomplete)}.'
+    ]
 
 
 def _failure_lines(retro: Retro, group: list[_ci.Failure]) -> list[str]:

@@ -22,6 +22,7 @@ retry has passed.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import re
 import urllib.parse
 
@@ -35,6 +36,9 @@ _COLOUR = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 
 # The timestamp GitHub puts at the start of every log line.
 _TIMESTAMP = re.compile(r'^\d{4}-\d\d-\d\dT\S+Z ')
+
+# The most runs GitHub returns for one query that has a date or a branch in it.
+_RUN_LIMIT = 1000
 
 # How much of an error line to quote.
 _REASON_LENGTH = 200
@@ -115,11 +119,39 @@ def failures(repo: str, query: str) -> list[Failure]:
     """Return the failed jobs in every attempt of the runs a query finds.
 
     `query` is the query string for the list-runs endpoint, such as
-    `branch=release-prep-3.11.0` or `created=>=2026-12-09`.
+    `branch=release-prep-3.11.0` or `created=2026-12-09`.
     """
-    runs = _github.api(f'repos/{repo}/actions/runs?{query}&per_page=100', paginate=True)
+    return _failures_in(repo, _runs(repo, query))
+
+
+def failures_between(
+    repo: str, first: datetime.date, last: datetime.date
+) -> tuple[list[Failure], list[datetime.date]]:
+    """Return the failed jobs in the runs of each day, and the days that may be incomplete.
+
+    GitHub returns no more than the newest 1,000 runs for a query, without
+    saying that there are others, and a busy repository has that many in a
+    week. A day with that many runs may have had more.
+    """
     found: list[Failure] = []
-    for run in runs.get('workflow_runs', []):
+    incomplete: list[datetime.date] = []
+    for offset in range((last - first).days + 1):
+        day = first + datetime.timedelta(days=offset)
+        runs = _runs(repo, f'created={day}')
+        if len(runs) >= _RUN_LIMIT:
+            incomplete.append(day)
+        found.extend(_failures_in(repo, runs))
+    return found, incomplete
+
+
+def _runs(repo: str, query: str) -> list[dict]:
+    result = _github.api(f'repos/{repo}/actions/runs?{query}&per_page=100', paginate=True)
+    return result.get('workflow_runs', [])
+
+
+def _failures_in(repo: str, runs: list[dict]) -> list[Failure]:
+    found: list[Failure] = []
+    for run in runs:
         last = run['run_attempt']
         for attempt in range(1, last + 1):
             # The last attempt only matters if it failed: an earlier attempt
