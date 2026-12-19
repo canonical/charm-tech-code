@@ -166,6 +166,9 @@ def test_lines_without_a_link_are_paired_by_likeness():
 def test_classify():
     assert _changes.classify('* Use JujuVersion', '* Use `JujuVersion`') == 'backticks'
     assert _changes.classify('* Feat: Add it', '* Add it') == 'type prefix'
+    assert _changes.classify('* Add it', '* Feat: Add it') == 'type prefix'
+    assert _changes.classify('* Feat: Add it', '* Fix: Add it') == 'type prefix'
+    assert _changes.classify('* Feat: Add it', '* Add `it`') == 'type prefix and backticks'
     assert _changes.classify('* Add it', '* Add that') == 'reworded'
 
 

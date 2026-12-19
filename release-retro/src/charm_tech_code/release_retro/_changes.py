@@ -38,10 +38,10 @@ class LineEdit:
 
     `kind` says what changed, as far as it can be told from the line alone:
     `backticks` when only backticks were added or removed, `type prefix`
-    when a leading `Feat: ` (or similar) was removed, `type prefix and
-    backticks` for both, `reworded` for any other edit, and `cut` or
-    `added` for a line with no partner. A line that is somewhere else now is
-    `moved`, or `moved and ` one of those if it was edited as well.
+    when a leading `Feat: ` (or similar) was removed, added or changed, `type
+    prefix and backticks` for both, `reworded` for any other edit, and `cut`
+    or `added` for a line with no partner. A line that is somewhere else now
+    is `moved`, or `moved and ` one of those if it was edited as well.
     """
 
     kind: str
@@ -138,15 +138,20 @@ def _normalise(line: str) -> str:
     return _TYPE_PREFIX.sub(r'\1', line).replace('`', '')
 
 
+def _type_prefix(line: str) -> str:
+    match = _TYPE_PREFIX.match(line)
+    return match.group() if match else ''
+
+
 def classify(before: str, after: str) -> str:
     """Say what kind of edit turned one changelog line into another."""
     if _normalise(before) != _normalise(after):
         return 'reworded'
     kinds: list[str] = []
-    if _TYPE_PREFIX.match(before) and not _TYPE_PREFIX.match(after):
+    if _type_prefix(before) != _type_prefix(after):
         kinds.append('type prefix')
     # The lines are the same apart from the prefix and backticks, so whatever
     # is left once the prefix is gone is a change of backticks.
-    if _TYPE_PREFIX.sub(r'\1', before) != after:
+    if _TYPE_PREFIX.sub(r'\1', before) != _TYPE_PREFIX.sub(r'\1', after):
         kinds.append('backticks')
     return ' and '.join(kinds) or 'reworded'

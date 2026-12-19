@@ -5,7 +5,7 @@ Reports what people changed in a release pull request, so that the release tooli
 The release workflows draft a changelog entry, a title and release notes, and open a pull request for people to fix them up. What they fix is the best evidence there is for what the tooling should do differently next time. The report puts it in one place:
 
 * the title and notes as the model drafted them, against the notes as merged, paragraph by paragraph
-* the changelog lines that were edited, sorted into backticks, removed type prefixes, rewording, moves, cuts and additions
+* the changelog lines that were edited, sorted into backticks, type prefixes, rewording, moves, cuts and additions
 * what people said in comments and reviews (suggested edits with nothing else said are counted, since their edits are already in the comparisons)
 * the checks that failed on the release branch, including attempts that passed when retried, with the tests pytest names and any open issue that mentions them
 
