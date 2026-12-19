@@ -94,11 +94,12 @@ def gather(repo: str, number: int, history_since: datetime.date | None = None) -
     inline = _github.api(f'repos/{repo}/pulls/{number}/comments', paginate=True)
     remarks, suggestions = _discussion.remarks(comments, reviews, inline)
 
-    failures = _ci.failures(repo, f'branch={branch}')
-    tests = {test for failure in failures for test in failure.tests}
-
     final_notes = _notes.between_markers(final_body, 'notes')
     release_url, release_has_notes = _release(repo, version, final_notes)
+
+    # Reading the logs is the slow part, so it's after what else can fail.
+    failures = _ci.failures(repo, f'branch={branch}')
+    tests = {test for failure in failures for test in failure.tests}
 
     history = None
     incomplete: list[datetime.date] = []
@@ -156,7 +157,9 @@ def _release(repo: str, version: str, notes: str | None) -> tuple[str | None, bo
     for tag in (version, f'v{version}'):
         try:
             release = _github.api(f'repos/{repo}/releases/tags/{tag}')
-        except RuntimeError:
+        except RuntimeError as error:
+            if 'HTTP 404' not in str(error):
+                raise
             continue
         if notes is None:
             return release['html_url'], None

@@ -529,6 +529,35 @@ def test_bot_reports_name_the_bot():
     assert '`some-bot` posted [Verdict](https://example.com/c).' in _report.render(retro)
 
 
+def _fake_releases(monkeypatch: pytest.MonkeyPatch, bodies: dict[str, str], error: str):
+    def api(path: str, *, paginate: bool = False) -> dict:
+        tag = path.rsplit('/', 1)[1]
+        if tag not in bodies:
+            raise RuntimeError(f'gh api {path} failed: {error}')
+        return {'html_url': f'https://example.com/{tag}', 'body': bodies[tag]}
+
+    monkeypatch.setattr(_github, 'api', api)
+
+
+@pytest.mark.parametrize('tag', ['1.2.3', 'v1.2.3'])
+def test_release_is_found_by_either_tag(monkeypatch: pytest.MonkeyPatch, tag: str):
+    _fake_releases(monkeypatch, {tag: 'The\nnotes.'}, 'gh: Not Found (HTTP 404)')
+    url = f'https://example.com/{tag}'
+    assert _cli._release('canonical/operator', '1.2.3', 'The notes.') == (url, True)
+    assert _cli._release('canonical/operator', '1.2.3', 'Other notes.') == (url, False)
+
+
+def test_release_that_does_not_exist(monkeypatch: pytest.MonkeyPatch):
+    _fake_releases(monkeypatch, {}, 'gh: Not Found (HTTP 404)')
+    assert _cli._release('canonical/operator', '1.2.3', 'The notes.') == (None, None)
+
+
+def test_release_that_cannot_be_read_is_an_error(monkeypatch: pytest.MonkeyPatch):
+    _fake_releases(monkeypatch, {}, 'error connecting to api.github.com')
+    with pytest.raises(RuntimeError, match='error connecting'):
+        _cli._release('canonical/operator', '1.2.3', 'The notes.')
+
+
 def test_documents_splits_concatenated_pages():
     assert _github._documents('[1, 2][3]\n{"a": [4]}\n') == [[1, 2], [3], {'a': [4]}]
 
