@@ -24,6 +24,10 @@ import re
 _SUGGESTION_ONLY = re.compile(r'\A\s*```suggestion\n(?:.*\n)?```\s*\Z', re.DOTALL)
 
 
+# Bots that post from ordinary user accounts, so GitHub doesn't mark them as bots.
+_BOT_USERS = frozenset({'chapman-von-monty', 'prints-charming-bot'})
+
+
 @dataclasses.dataclass(frozen=True)
 class Remark:
     """A comment, a review, or an inline review comment, by a person."""
@@ -41,7 +45,8 @@ def is_suggestion_only(body: str) -> bool:
 
 def is_bot(user: dict) -> bool:
     """Say whether a GitHub user is an app or a bot account."""
-    return user.get('type') == 'Bot' or user.get('login', '').endswith('[bot]')
+    login = user.get('login', '')
+    return user.get('type') == 'Bot' or login.endswith('[bot]') or login in _BOT_USERS
 
 
 def remarks(
@@ -79,12 +84,12 @@ def _remark(item: dict, path: str | None = None) -> Remark:
     )
 
 
-def bot_reports(comments: list[dict]) -> list[tuple[str, str]]:
-    """Return the heading and link of each report a bot posted, such as Hyrum's."""
-    found: list[tuple[str, str]] = []
+def bot_reports(comments: list[dict]) -> list[tuple[str, str, str]]:
+    """Return the login, heading and link of each report a bot posted, such as Hyrum's."""
+    found: list[tuple[str, str, str]] = []
     for comment in comments:
         if not is_bot(comment['user']):
             continue
         first = comment['body'].strip().splitlines()[0] if comment['body'].strip() else ''
-        found.append((first.lstrip('# ').strip(), comment['html_url']))
+        found.append((comment['user']['login'], first.lstrip('# ').strip(), comment['html_url']))
     return found

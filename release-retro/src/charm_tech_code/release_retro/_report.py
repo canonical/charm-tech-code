@@ -38,7 +38,7 @@ class Retro:
     changelog: list[_changes.LineEdit]
     remarks: list[_discussion.Remark]
     suggestions: int
-    bot_reports: list[tuple[str, str]]
+    bot_reports: list[tuple[str, str, str]]
     failures: list[_ci.Failure]
     issues: dict[str, list[tuple[int, str]]]
     history: dict[str, list[_ci.Failure]] | None = None
@@ -141,8 +141,8 @@ def _discussion_section(retro: Retro) -> str:
             f'There were also {retro.suggestions} suggested edits with nothing else said. '
             'Their changes are in the sections above.'
         )
-    for heading, url in retro.bot_reports:
-        lines.append(f'A bot posted [{heading or "a comment"}]({url}).')
+    for login, heading, url in retro.bot_reports:
+        lines.append(f'`{login}` posted [{heading or "a comment"}]({url}).')
     return '\n\n'.join(lines)
 
 

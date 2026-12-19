@@ -430,7 +430,22 @@ def test_remarks_leave_out_bots_and_bare_suggestions():
     assert [remark.url for remark in remarks] == ['i2', 'r1', 'c2']
     assert remarks[0].path == 'CHANGES.md'
     assert suggestions == 1
-    assert _discussion.bot_reports(comments) == [('Hyrum: report', 'c1')]
+    assert _discussion.bot_reports(comments) == [('github-actions[bot]', 'Hyrum: report', 'c1')]
+
+
+@pytest.mark.parametrize('login', ['chapman-von-monty', 'prints-charming-bot'])
+def test_a_bot_with_a_user_account_is_a_bot(login: str):
+    comments = [
+        {'user': _user(login), 'created_at': '1', 'html_url': 'c1', 'body': '## Verdict\n\nNo.'}
+    ]
+    assert _discussion.remarks(comments, [], []) == ([], 0)
+    assert _discussion.bot_reports(comments) == [(login, 'Verdict', 'c1')]
+
+
+def test_bot_reports_name_the_bot():
+    retro = _retro(failures=[])
+    retro.bot_reports = [('some-bot', 'Verdict', 'https://example.com/c')]
+    assert '`some-bot` posted [Verdict](https://example.com/c).' in _report.render(retro)
 
 
 def test_documents_splits_concatenated_pages():
