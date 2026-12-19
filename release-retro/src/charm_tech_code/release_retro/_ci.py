@@ -24,7 +24,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import re
-import urllib.parse
+from collections.abc import Iterable
 
 from . import _github
 
@@ -212,8 +212,25 @@ def _failed_jobs(
     return found
 
 
-def open_issues(repo: str, name: str) -> list[tuple[int, str]]:
-    """Return the open issues that mention a test by name."""
-    query = urllib.parse.quote(f'repo:{repo} is:issue is:open "{name}"')
-    result = _github.api(f'search/issues?q={query}')
-    return [(item['number'], item['title']) for item in result.get('items', [])]
+def open_issues(repo: str, names: Iterable[str]) -> dict[str, list[tuple[int, str]]]:
+    """Return the open issues that mention each test by name, in the title or description.
+
+    This reads every open issue once, rather than searching for each name,
+    because GitHub only allows 30 searches a minute.
+    """
+    names = sorted(set(names))
+    if not names:
+        return {}
+    items = _github.api(f'repos/{repo}/issues?state=open&per_page=100', paginate=True)
+    # GitHub lists pull requests as issues too.
+    issues = [item for item in items if 'pull_request' not in item]
+    found: dict[str, list[tuple[int, str]]] = {}
+    for name in names:
+        # One test's name can be the start of another's.
+        mention = re.compile(rf'\b{re.escape(name)}\b')
+        found[name] = [
+            (issue['number'], issue['title'])
+            for issue in issues
+            if mention.search(f'{issue["title"]}\n{issue["body"] or ""}')
+        ]
+    return found

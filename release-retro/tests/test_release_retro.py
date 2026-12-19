@@ -321,6 +321,36 @@ def test_a_job_recovers_if_it_passed_in_a_later_attempt(
     assert [f.tests for f in failures] == [(f't.py::test_{f.job}',) for f in failures]
 
 
+def test_open_issues_are_matched_by_test_name(monkeypatch: pytest.MonkeyPatch):
+    paths: list[str] = []
+
+    def api(path: str, *, paginate: bool = False) -> list[dict]:
+        paths.append(path)
+        return [
+            {'number': 1, 'title': '`test_a` is flaky', 'body': None},
+            {'number': 2, 'title': 'Slow', 'body': 'See t.py::test_a[x] and test_b.'},
+            {'number': 3, 'title': 'Another test', 'body': 'test_a_longer_name fails'},
+            {'number': 4, 'title': 'Fix test_a', 'body': '', 'pull_request': {}},
+        ]
+
+    monkeypatch.setattr(_github, 'api', api)
+    issues = _ci.open_issues('canonical/operator', ['test_b', 'test_a', 'test_c', 'test_a'])
+    assert issues == {
+        'test_a': [(1, '`test_a` is flaky'), (2, 'Slow')],
+        'test_b': [(2, 'Slow')],
+        'test_c': [],
+    }
+    assert paths == ['repos/canonical/operator/issues?state=open&per_page=100']
+
+
+def test_open_issues_are_not_read_without_a_failed_test(monkeypatch: pytest.MonkeyPatch):
+    def api(path: str, *, paginate: bool = False) -> list[dict]:
+        raise AssertionError('nothing to look for')
+
+    monkeypatch.setattr(_github, 'api', api)
+    assert _ci.open_issues('canonical/operator', []) == {}
+
+
 def test_text_allows_escape_codes(monkeypatch: pytest.MonkeyPatch):
     calls: list[list[str]] = []
 

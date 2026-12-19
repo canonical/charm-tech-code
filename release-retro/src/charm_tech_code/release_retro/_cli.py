@@ -105,9 +105,7 @@ def gather(repo: str, number: int, history_since: datetime.date | None = None) -
     if history_since is not None:
         history, incomplete = _history(repo, history_since)
         tests.update(_report.repeat_failures(history, exclude=tests))
-    issues = {
-        name: _ci.open_issues(repo, name) for name in sorted({_ci.test_name(t) for t in tests})
-    }
+    issues = _ci.open_issues(repo, [_ci.test_name(test) for test in tests])
 
     return _report.Retro(
         repo=repo,
