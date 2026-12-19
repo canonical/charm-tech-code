@@ -27,6 +27,10 @@ import re
 # a prefix, as a breaking change has it: `* Feat: add the thing`.
 _TYPE_PREFIX = re.compile(r'^(\* )[A-Z][a-z]+: ')
 
+# The number in a link to an entry's pull request, `[#123](https://.../pull/123)`.
+# It's there twice, and someone correcting it can miss one of them.
+_PULL_NUMBER = re.compile(r'(?:\[#|/pull/)(\d+)')
+
 
 @dataclasses.dataclass(frozen=True)
 class LineEdit:
@@ -36,12 +40,25 @@ class LineEdit:
     `backticks` when only backticks were added or removed, `type prefix`
     when a leading `Feat: ` (or similar) was removed, `type prefix and
     backticks` for both, `reworded` for any other edit, and `cut` or
-    `added` for a line with no partner.
+    `added` for a line with no partner. A line that is somewhere else now is
+    `moved`, or `moved and ` one of those if it was edited as well.
     """
 
     kind: str
     before: str | None
     after: str | None
+
+
+@dataclasses.dataclass(frozen=True)
+class _Line:
+    """A removed or added line, and which run of changed lines it was in."""
+
+    block: int
+    text: str
+
+    @property
+    def pulls(self) -> set[str]:
+        return set(_PULL_NUMBER.findall(self.text))
 
 
 def from_patch(patch: str) -> list[LineEdit]:
@@ -50,42 +67,67 @@ def from_patch(patch: str) -> list[LineEdit]:
     Only the `*` lines are looked at: headings and blank lines moving around
     are a side effect of the lines under them changing.
     """
-    edits: list[LineEdit] = []
-    removed: list[str] = []
-    added: list[str] = []
-    for line in [*patch.splitlines(), '']:
+    removed: list[_Line] = []
+    added: list[_Line] = []
+    block = 0
+    for line in patch.splitlines():
         if line.startswith('-* '):
-            removed.append(line[1:])
+            removed.append(_Line(block, line[1:]))
         elif line.startswith('+* '):
-            added.append(line[1:])
+            added.append(_Line(block, line[1:]))
         elif not line.startswith(('-', '+')):
-            edits.extend(_pair(removed, added))
-            removed, added = [], []
-    return edits
+            block += 1
 
-
-def _pair(removed: list[str], added: list[str]) -> list[LineEdit]:
-    """Pair the removed and added lines of one hunk up as edits."""
-    edits: list[LineEdit] = []
+    partners: dict[_Line, _Line] = {}
     remaining = list(added)
+    # By pull request first, so that a likeness can't take a line that belongs
+    # to another entry.
+    for find in (_same_pull, _closest):
+        for before in removed:
+            if before in partners:
+                continue
+            partner = find(before, remaining)
+            if partner is not None:
+                partners[before] = partner
+                remaining.remove(partner)
+
+    edits: list[tuple[int, LineEdit]] = []
     for before in removed:
-        partner = _closest(before, remaining)
-        if partner is None:
-            edits.append(LineEdit('cut', before, None))
-            continue
-        remaining.remove(partner)
-        edits.append(LineEdit(classify(before, partner), before, partner))
-    edits.extend(LineEdit('added', None, after) for after in remaining)
-    return edits
+        after = partners.get(before)
+        if after is None:
+            edits.append((before.block, LineEdit('cut', before.text, None)))
+        else:
+            edits.append((before.block, LineEdit(_kind(before, after), before.text, after.text)))
+    edits.extend((after.block, LineEdit('added', None, after.text)) for after in remaining)
+    return [edit for _, edit in sorted(edits, key=lambda pair: pair[0])]
 
 
-def _closest(line: str, candidates: list[str]) -> str | None:
-    """Return the candidate most like the line, if any is alike enough."""
-    normalised = _normalise(line)
+def _kind(before: _Line, after: _Line) -> str:
+    if before.block == after.block:
+        return classify(before.text, after.text)
+    if before.text == after.text:
+        return 'moved'
+    return f'moved and {classify(before.text, after.text)}'
+
+
+def _same_pull(line: _Line, candidates: list[_Line]) -> _Line | None:
+    """Return the candidate that links to the same pull request, wherever it is."""
+    return next((c for c in candidates if c.pulls & line.pulls), None)
+
+
+def _closest(line: _Line, candidates: list[_Line]) -> _Line | None:
+    """Return the candidate in the same place that is most like the line, if any is enough.
+
+    Lines that link to different pull requests are different entries, however
+    alike they are. Much of each line is the link, so they often are.
+    """
+    normalised = _normalise(line.text)
     best, best_ratio = None, 0.6
     for candidate in candidates:
+        if candidate.block != line.block or (candidate.pulls and line.pulls):
+            continue
         ratio = difflib.SequenceMatcher(
-            a=normalised, b=_normalise(candidate), autojunk=False
+            a=normalised, b=_normalise(candidate.text), autojunk=False
         ).ratio()
         if ratio >= best_ratio:
             best, best_ratio = candidate, ratio

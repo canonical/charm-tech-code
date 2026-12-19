@@ -114,6 +114,55 @@ def test_changelog_edits_are_classified():
     ]
 
 
+def _entry(text: str, number: int) -> str:
+    link = f'https://github.com/canonical/operator/pull/{number}'
+    return f'* {text} ([#{number}]({link}))'
+
+
+@pytest.mark.parametrize(
+    ('before', 'after', 'kind'),
+    [
+        ('Use JujuVersion', 'Use JujuVersion', 'moved'),
+        ('Use JujuVersion', 'Use `JujuVersion`', 'moved and backticks'),
+        ('Use JujuVersion', 'Compare the whole version', 'moved and reworded'),
+    ],
+)
+def test_a_line_moved_to_another_section(before: str, after: str, kind: str):
+    patch = '\n'.join([
+        '@@ -1,5 +1,5 @@',
+        ' ## Features',
+        f'-{_entry(before, 1)}',
+        f' {_entry("Unchanged", 2)}',
+        ' ## Fixes',
+        f'+{_entry(after, 1)}',
+    ])
+    assert _changes.from_patch(patch) == [
+        _changes.LineEdit(kind, _entry(before, 1), _entry(after, 1))
+    ]
+
+
+def test_lines_for_different_pull_requests_are_not_paired():
+    before = _entry('A collection of buffering and encoding fixes', 1)
+    after = _entry('A collection of small model fixes', 2)
+    assert _changes.from_patch(f'@@ -1 +1 @@\n-{before}\n+{after}') == [
+        _changes.LineEdit('cut', before, None),
+        _changes.LineEdit('added', None, after),
+    ]
+
+
+def test_a_line_is_paired_when_half_of_its_link_was_corrected():
+    before = _entry('Move the code', 1)
+    after = before.replace('[#1]', '[#2]')
+    assert _changes.from_patch(f'@@ -1 +1 @@\n-{before}\n+{after}') == [
+        _changes.LineEdit('reworded', before, after)
+    ]
+
+
+def test_lines_without_a_link_are_paired_by_likeness():
+    patch = '@@ -1,2 +1,2 @@\n-* Say to approve it\n-* Drop this\n+* Say how to approve it'
+    assert [edit.kind for edit in _changes.from_patch(patch)] == ['reworded', 'cut']
+
+
 def test_classify():
     assert _changes.classify('* Use JujuVersion', '* Use `JujuVersion`') == 'backticks'
     assert _changes.classify('* Feat: Add it', '* Add it') == 'type prefix'
