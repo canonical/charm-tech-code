@@ -138,7 +138,7 @@ def _first_body(repo: str, number: int) -> str | None:
         query($owner: String!, $name: String!, $number: Int!) {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $number) {
-              userContentEdits(first: 100) { nodes { createdAt diff } }
+              userContentEdits(last: 1) { nodes { diff } }
             }
           }
         }
@@ -147,9 +147,10 @@ def _first_body(repo: str, number: int) -> str | None:
     nodes = data['repository']['pullRequest']['userContentEdits']['nodes']
     if not nodes:
         return None
-    # Each edit holds the whole description as of that edit, and the oldest
-    # one is the description the workflow opened the pull request with.
-    return min(nodes, key=lambda node: node['createdAt'])['diff']
+    # GitHub lists the newest edit first, so this is the oldest one. Each edit
+    # holds the whole description as of that edit, and the oldest one is the
+    # description the workflow opened the pull request with.
+    return nodes[0]['diff']
 
 
 def _release(repo: str, version: str, notes: str | None) -> tuple[str | None, bool | None]:

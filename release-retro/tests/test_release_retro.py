@@ -529,6 +529,23 @@ def test_bot_reports_name_the_bot():
     assert '`some-bot` posted [Verdict](https://example.com/c).' in _report.render(retro)
 
 
+@pytest.mark.parametrize(
+    ('nodes', 'expected'), [([{'diff': 'The draft.'}], 'The draft.'), ([], None)]
+)
+def test_first_body(monkeypatch: pytest.MonkeyPatch, nodes: list[dict], expected: str | None):
+    queries: list[str] = []
+
+    def graphql(query: str, **variables: str | int) -> dict:
+        queries.append(query)
+        assert variables == {'owner': 'canonical', 'name': 'operator', 'number': 1}
+        return {'repository': {'pullRequest': {'userContentEdits': {'nodes': nodes}}}}
+
+    monkeypatch.setattr(_github, 'graphql', graphql)
+    assert _cli._first_body('canonical/operator', 1) == expected
+    # The newest edit is first.
+    assert 'userContentEdits(last: 1)' in queries[0]
+
+
 def _fake_releases(monkeypatch: pytest.MonkeyPatch, bodies: dict[str, str], error: str):
     def api(path: str, *, paginate: bool = False) -> dict:
         tag = path.rsplit('/', 1)[1]
