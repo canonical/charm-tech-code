@@ -386,10 +386,32 @@ def test_test_name():
     assert _ci.test_name('a/b.py::TestX::test_y[1-2]') == 'test_y'
 
 
-def test_suggestion_only():
-    assert _discussion.is_suggestion_only('```suggestion\n* A line\n```')
-    assert _discussion.is_suggestion_only('```suggestion\r\n```')
-    assert not _discussion.is_suggestion_only('Why?\n\n```suggestion\n```')
+@pytest.mark.parametrize(
+    'body',
+    [
+        pytest.param('```suggestion\n* A line\n```', id='one line'),
+        pytest.param('```suggestion\r\n```', id='empty'),
+        pytest.param('```suggestion\n```shell\n```', id='opens a fenced block'),
+        pytest.param('````suggestion\nRun.\n\n```\nx\n```\n````', id='longer fence'),
+        pytest.param('```suggestion\na\n```\n\n```suggestion\nb\n```', id='two'),
+    ],
+)
+def test_suggestion_only(body: str):
+    assert _discussion.is_suggestion_only(body)
+
+
+@pytest.mark.parametrize(
+    'body',
+    [
+        pytest.param('Looks good.', id='no suggestion'),
+        pytest.param('Why?\n\n```suggestion\n```', id='text before'),
+        pytest.param('```suggestion\nx\n```\nWhy?', id='text after'),
+        pytest.param('```suggestion\nx\n```\nWhy?\n```python\ny\n```', id='text between'),
+        pytest.param('```python\ny\n```', id='another kind of block'),
+    ],
+)
+def test_not_only_a_suggestion(body: str):
+    assert not _discussion.is_suggestion_only(body)
 
 
 def _user(login: str, kind: str = 'User') -> dict:

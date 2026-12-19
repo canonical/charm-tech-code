@@ -18,11 +18,9 @@ from __future__ import annotations
 import dataclasses
 import re
 
-# An inline comment that is only a suggested edit, with nothing said around
-# it. The edit itself shows up in the changelog or the notes comparison, so
-# these are counted rather than repeated.
-_SUGGESTION_ONLY = re.compile(r'\A\s*```suggestion\n(?:.*\n)?```\s*\Z', re.DOTALL)
-
+# The line that opens a suggested edit. The fence can be longer than three
+# backticks, if the suggestion has a fenced block in it.
+_SUGGESTION = re.compile(r'\s*(`{3,})suggestion\b')
 
 # Bots that post from ordinary user accounts, so GitHub doesn't mark them as bots.
 _BOT_USERS = frozenset({'chapman-von-monty', 'prints-charming-bot'})
@@ -39,8 +37,24 @@ class Remark:
 
 
 def is_suggestion_only(body: str) -> bool:
-    """Say whether a comment is a suggested edit and nothing else."""
-    return _SUGGESTION_ONLY.match(body.replace('\r\n', '\n')) is not None
+    """Say whether a comment is one or more suggested edits and nothing else.
+
+    The edits show up in the changelog or the notes comparison, so these
+    comments are counted rather than repeated.
+    """
+    fence = None
+    found = False
+    for line in body.splitlines():
+        if fence is not None:
+            # Only backticks, and at least as many, close a fence.
+            if line.strip().startswith(fence) and not line.strip(' \t`'):
+                fence = None
+        elif opening := _SUGGESTION.match(line):
+            fence = opening.group(1)
+            found = True
+        elif line.strip():
+            return False
+    return found
 
 
 def is_bot(user: dict) -> bool:

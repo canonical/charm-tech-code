@@ -139,7 +139,7 @@ def _discussion_section(retro: Retro) -> str:
     if retro.suggestions:
         lines.append(
             f'There were also {retro.suggestions} suggested edits with nothing else said. '
-            'Their changes are in the sections above.'
+            'Any that were accepted are in the sections above.'
         )
     for login, heading, url in retro.bot_reports:
         lines.append(f'`{login}` posted [{heading or "a comment"}]({url}).')
