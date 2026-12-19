@@ -48,7 +48,25 @@ for module in (ops, ops.pebble, ops.testing):
 
 Run the script where the package's extras are installed, against the branch being released.
 
-`--facts` is optional, and is for anything else the model should treat as true at this release: a text file, usually put together from the reference documentation. The commit messages don't always say what a new lint rule checks for, or what an exit code means, and without the answer the draft leaves an "Unsure:" note for the reviewer. Give only what the release touches, with the address of each page, so that the notes can link it. `canonical/charmlint`'s `.github/release/release-facts.py` is an example.
+`--facts` is optional, and is for anything else the model should treat as true at this release: a text file, usually put together from the reference documentation. The commit messages don't always say what a new lint rule checks for, or what an exit code means, and without the answer the draft leaves an "Unsure:" note for the reviewer. Give only what the release touches, with the address of each page, so that the notes can link it. For a `charmlint` release with a new rule, it might be:
+
+```markdown
+## Exit codes
+
+Page: https://canonical.com/juju/docs/charmlint/reference/cli/#exit-codes
+
+0 means that no errors were found. With `--strict`, it means no errors or warnings.
+
+## Rules
+
+### FEATURES-009 (no-assumes-k8s-api)
+
+Page: https://canonical.com/juju/docs/charmlint/reference/rules/#features-009-no-assumes-k8s-api
+
+A warning. Flag a Kubernetes charm that does not declare `assumes: k8s-api`.
+```
+
+`canonical/charmlint`'s `.github/release/release-facts.py` writes one from its documentation.
 
 `--second-output` is optional: where to write a second draft, from the same prompt and the same model, asked for at the same time as the first so that the run takes about as long as it would for one (although it costs twice as much). With one draft, there's no telling whether something in it comes from the prompt or from how that draft happened to come out; something in both drafts probably comes from the prompt. It is written as a collapsed `<details>` block, to go in the release pull request's description below the notes and outside the markers, so that it reaches the reviewer and nobody else. It is only ever for comparison: it never stands in for the notes, even when the first draft fails, and when it fails or comes back empty the file is written empty, so the block disappears rather than asking for anything.
 
