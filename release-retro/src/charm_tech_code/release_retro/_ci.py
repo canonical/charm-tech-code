@@ -28,8 +28,9 @@ from collections.abc import Iterable
 
 from . import _github
 
-# A pytest summary line.
-_FAILED = re.compile(r'^(?:FAILED|ERROR) (\S+::\S+)', re.MULTILINE)
+# A pytest summary line. A test's parameters can have spaces in them, so its
+# name goes up to the ` - ` before the error message, if there is one.
+_FAILED = re.compile(r'^(?:FAILED|ERROR) (\S+::.+?)(?: - |$)', re.MULTILINE)
 
 # A colour code, which pytest puts around `FAILED` when its output is coloured.
 _COLOUR = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')

@@ -205,6 +205,13 @@ def test_failure_reason_is_the_last_error_line():
     assert _ci.failure_reason('nothing went wrong') == ''
 
 
+def test_failed_tests_can_have_spaces_in_their_parameters():
+    log = (
+        'FAILED t.py::test_a[/srv/ file] - OSError: no - really\nFAILED t.py::test_a[/srv/ dir]\n'
+    )
+    assert _ci.failed_tests(log) == ['t.py::test_a[/srv/ file]', 't.py::test_a[/srv/ dir]']
+
+
 def test_failed_tests_are_read_from_a_coloured_summary():
     log = (
         '2026-12-17T22:43:47.8494071Z '
