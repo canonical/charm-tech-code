@@ -153,7 +153,7 @@ _REPEAT_LIMIT = 10
 def repeat_failures(history: dict[str, list[_ci.Failure]], exclude: set[str]) -> list[str]:
     """Return the tests that failed on more than one branch, most failures first.
 
-    A test that fails on several unrelated branches is flaky or broken on the
+    A test that fails on several branches is probably flaky, or broken on the
     default branch, even if it passed on the release branch this time.
     """
     repeats = [
@@ -252,7 +252,8 @@ def _repeats(retro: Retro) -> list[str]:
     return [
         f'### Failing elsewhere since {retro.history_since}\n\n'
         "Tests that didn't fail on the release branch, but have failed on more than one "
-        'other branch, so are flaky or broken on the default branch.\n\n' + '\n'.join(lines)
+        'other branch, so are probably flaky, or broken on the default branch.\n\n'
+        + '\n'.join(lines)
     ]
 
 
