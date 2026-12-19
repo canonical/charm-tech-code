@@ -48,7 +48,7 @@ _REASON_LENGTH = 200
 class Failure:
     """A job that failed in one attempt of one run.
 
-    `recovered` is true when a later attempt of the same run passed, which
+    `recovered` is true when the job passed in a later attempt of the run, which
     is what makes the tests in it look flaky rather than broken. `log_error`
     says why the job's log couldn't be read, if it couldn't.
     """
@@ -153,22 +153,37 @@ def _failures_in(repo: str, runs: list[dict]) -> list[Failure]:
     found: list[Failure] = []
     for run in runs:
         last = run['run_attempt']
-        for attempt in range(1, last + 1):
+        if last == 1 and run['conclusion'] != 'failure':
+            continue
+        attempts = [_jobs(repo, run, attempt) for attempt in range(1, last + 1)]
+        for attempt, jobs in enumerate(attempts, start=1):
             # The last attempt only matters if it failed: an earlier attempt
             # is only there because someone retried it.
             if attempt == last and run['conclusion'] != 'failure':
                 continue
-            found.extend(_failed_jobs(repo, run, attempt))
+            # The run can still fail after this, if a different job does.
+            passed_later = {
+                job['name']
+                for later in attempts[attempt:]
+                for job in later
+                if job['conclusion'] == 'success'
+            }
+            found.extend(_failed_jobs(repo, run, attempt, jobs, passed_later))
     return found
 
 
-def _failed_jobs(repo: str, run: dict, attempt: int) -> list[Failure]:
-    jobs = _github.api(
+def _jobs(repo: str, run: dict, attempt: int) -> list[dict]:
+    result = _github.api(
         f'repos/{repo}/actions/runs/{run["id"]}/attempts/{attempt}/jobs', paginate=True
     )
-    recovered = attempt < run['run_attempt'] and run['conclusion'] == 'success'
+    return result.get('jobs', [])
+
+
+def _failed_jobs(
+    repo: str, run: dict, attempt: int, jobs: list[dict], passed_later: set[str]
+) -> list[Failure]:
     found: list[Failure] = []
-    for job in jobs.get('jobs', []):
+    for job in jobs:
         if job['conclusion'] != 'failure':
             continue
         log, log_error = '', ''
@@ -189,7 +204,7 @@ def _failed_jobs(repo: str, run: dict, attempt: int) -> list[Failure]:
                 attempt=attempt,
                 job=job['name'],
                 tests=tests,
-                recovered=recovered,
+                recovered=job['name'] in passed_later,
                 reason='' if tests else failure_reason(log),
                 log_error=log_error,
             )

@@ -253,6 +253,74 @@ def test_incomplete_days_are_reported():
     assert 'failures on 2026-12-01, 2026-12-03.' in _report.render(retro)
 
 
+def _fake_attempts(
+    monkeypatch: pytest.MonkeyPatch, conclusion: str, attempts: list[dict[str, str]]
+):
+    """Fake one run, from each attempt's job conclusions by job name.
+
+    Each job that fails has one failed test, named after the job.
+    """
+    run = {
+        'id': 1,
+        'run_attempt': len(attempts),
+        'conclusion': conclusion,
+        'name': 'ops Tests',
+        'head_branch': 'release-prep-1.2.3',
+        'html_url': 'https://example.com/r',
+    }
+
+    def api(path: str, *, paginate: bool = False) -> dict:
+        if '/attempts/' not in path:
+            return {'workflow_runs': [run]}
+        attempt = int(path.split('/attempts/')[1].split('/')[0])
+        jobs = attempts[attempt - 1].items()
+        return {'jobs': [{'id': name, 'name': name, 'conclusion': c} for name, c in jobs]}
+
+    def text(path: str) -> str:
+        name = path.split('/jobs/')[1].split('/')[0]
+        return f'FAILED t.py::test_{name} - no\n'
+
+    monkeypatch.setattr(_github, 'api', api)
+    monkeypatch.setattr(_github, 'text', text)
+
+
+@pytest.mark.parametrize(
+    ('conclusion', 'attempts', 'expected'),
+    [
+        pytest.param(
+            'success',
+            [{'a': 'failure', 'b': 'success'}, {'a': 'success', 'b': 'success'}],
+            [('a', 1, True)],
+            id='passed when retried',
+        ),
+        pytest.param(
+            'failure',
+            [{'a': 'failure', 'b': 'success'}, {'a': 'success', 'b': 'failure'}],
+            [('a', 1, True), ('b', 2, False)],
+            id='another job failed in the retry',
+        ),
+        pytest.param(
+            'failure',
+            [{'a': 'failure'}, {'a': 'failure'}],
+            [('a', 1, False), ('a', 2, False)],
+            id='never passed',
+        ),
+        pytest.param('failure', [{'a': 'failure'}], [('a', 1, False)], id='not retried'),
+        pytest.param('success', [{'a': 'success'}], [], id='never failed'),
+    ],
+)
+def test_a_job_recovers_if_it_passed_in_a_later_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+    conclusion: str,
+    attempts: list[dict[str, str]],
+    expected: list[tuple[str, int, bool]],
+):
+    _fake_attempts(monkeypatch, conclusion, attempts)
+    failures = _ci.failures('canonical/operator', 'branch=release-prep-1.2.3')
+    assert [(f.job, f.attempt, f.recovered) for f in failures] == expected
+    assert [f.tests for f in failures] == [(f't.py::test_{f.job}',) for f in failures]
+
+
 def test_text_allows_escape_codes(monkeypatch: pytest.MonkeyPatch):
     calls: list[list[str]] = []
 
