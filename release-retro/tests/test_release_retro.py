@@ -13,6 +13,8 @@
 # limitations under the License.
 from __future__ import annotations
 
+import pytest
+
 from charm_tech_code.release_retro import _changes, _ci, _discussion, _github, _notes, _report
 
 BODY = """Some text for reviewers.
@@ -141,6 +143,90 @@ def test_failure_reason_is_the_last_error_line():
     assert _ci.failure_reason('nothing went wrong') == ''
 
 
+def test_failed_tests_are_read_from_a_coloured_summary():
+    log = (
+        '2026-12-17T22:43:47.8494071Z '
+        '\x1b[31mFAILED\x1b[0m test/test_x.py::\x1b[1mtest_y\x1b[0m - RuntimeError: no\n'
+    )
+    assert _ci.failed_tests(log) == ['test/test_x.py::test_y']
+
+
+def test_failure_reason_ignores_the_steps_own_script():
+    log = (
+        '2026-12-17T22:11:33.7962540Z ##[group]Run make pack\n'
+        '2026-12-17T22:11:33.7962540Z \x1b[36;1mmake pack || echo "::error::no charm"\x1b[0m\n'
+        '2026-12-17T22:11:33.7962540Z ##[endgroup]\n'
+        '2026-12-17T22:11:33.7975461Z make: *** [Makefile:43: pack] Error 1\n'
+        '2026-12-17T22:11:33.7975461Z ##[group]Run make clean || echo "an error"\n'
+        '2026-12-17T22:11:33.7975461Z ##[endgroup]\n'
+    )
+    assert _ci.failure_reason(log) == 'make: *** [Makefile:43: pack] Error 1'
+
+
+def _fake_failed_run(monkeypatch: pytest.MonkeyPatch, error: str):
+    """Fake one run with one failed job, whose log can't be read."""
+    run = {
+        'id': 1,
+        'run_attempt': 1,
+        'conclusion': 'failure',
+        'name': 'ops Tests',
+        'head_branch': 'release-prep-1.2.3',
+        'html_url': 'https://example.com/r',
+    }
+
+    def api(path: str, *, paginate: bool = False) -> dict:
+        if '/attempts/' in path:
+            return {'jobs': [{'id': 2, 'name': 'unit', 'conclusion': 'failure'}]}
+        return {'workflow_runs': [run]}
+
+    def text(path: str) -> str:
+        raise RuntimeError(error)
+
+    monkeypatch.setattr(_github, 'api', api)
+    monkeypatch.setattr(_github, 'text', text)
+
+
+def test_a_log_that_cannot_be_read_is_reported(monkeypatch: pytest.MonkeyPatch):
+    _fake_failed_run(monkeypatch, 'gh api logs failed:\ngh: Not Found (HTTP 404)')
+    (failure,) = _ci.failures('canonical/operator', 'branch=release-prep-1.2.3')
+    assert failure.log_error == 'gh api logs failed: gh: Not Found (HTTP 404)'
+    retro = _retro(failures=[failure])
+    report = _report.render(retro)
+    assert "but its log couldn't be read: `gh api logs failed: gh: Not Found" in report
+    assert 'before pytest reported anything' not in report
+
+
+def test_text_allows_escape_codes(monkeypatch: pytest.MonkeyPatch):
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        calls.append(args)
+        return 'log'
+
+    monkeypatch.setattr(_github, '_run', run)
+    assert _github.text('logs') == 'log'
+    assert calls == [['gh', 'api', 'logs', '--allow-escape-sequences']]
+
+
+def test_text_works_with_a_gh_that_lacks_the_flag(monkeypatch: pytest.MonkeyPatch):
+    def run(args: list[str]) -> str:
+        if '--allow-escape-sequences' in args:
+            raise RuntimeError('gh api logs failed: unknown flag: --allow-escape-sequences')
+        return 'log'
+
+    monkeypatch.setattr(_github, '_run', run)
+    assert _github.text('logs') == 'log'
+
+
+def test_text_raises_any_other_error(monkeypatch: pytest.MonkeyPatch):
+    def run(args: list[str]) -> str:
+        raise RuntimeError('gh api logs failed: gh: Not Found (HTTP 404)')
+
+    monkeypatch.setattr(_github, '_run', run)
+    with pytest.raises(RuntimeError, match='404'):
+        _github.text('logs')
+
+
 def test_test_name():
     assert _ci.test_name('a/b.py::TestX::test_y[1-2]') == 'test_y'
 
@@ -194,6 +280,28 @@ def test_remarks_leave_out_bots_and_bare_suggestions():
 
 def test_documents_splits_concatenated_pages():
     assert _github._documents('[1, 2][3]\n{"a": [4]}\n') == [[1, 2], [3], {'a': [4]}]
+
+
+def _retro(failures: list[_ci.Failure]) -> _report.Retro:
+    """Return a report with nothing in it but some failures."""
+    return _report.Retro(
+        repo='canonical/operator',
+        number=1,
+        url='https://github.com/canonical/operator/pull/1',
+        version='1.2.3',
+        draft_title=None,
+        final_title=None,
+        draft_notes=None,
+        final_notes=None,
+        release_url=None,
+        release_has_notes=None,
+        changelog=[],
+        remarks=[],
+        suggestions=0,
+        bot_reports=[],
+        failures=failures,
+        issues={},
+    )
 
 
 def test_render():

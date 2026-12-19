@@ -72,7 +72,17 @@ def graphql(query: str, **variables: str | int) -> Any:
 
 
 def text(path: str) -> str:
-    """Return the body of a REST call that isn't JSON, such as a job's log."""
+    """Return the body of a REST call that isn't JSON, such as a job's log.
+
+    Newer `gh` releases refuse to print a body that has terminal escape codes,
+    which job logs do, unless they're told to. Older ones don't have the flag.
+    """
+    flag = '--allow-escape-sequences'
+    try:
+        return _run(['gh', 'api', path, flag])
+    except RuntimeError as error:
+        if f'unknown flag: {flag}' not in str(error):
+            raise
     return _run(['gh', 'api', path])
 
 

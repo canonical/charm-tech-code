@@ -27,8 +27,11 @@ import urllib.parse
 
 from . import _github
 
-# A pytest summary line, after the timestamp GitHub puts on every log line.
-_FAILED = re.compile(r'^(?:\S+Z )?(?:FAILED|ERROR) (\S+::\S+)', re.MULTILINE)
+# A pytest summary line.
+_FAILED = re.compile(r'^(?:FAILED|ERROR) (\S+::\S+)', re.MULTILINE)
+
+# A colour code, which pytest puts around `FAILED` when its output is coloured.
+_COLOUR = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 
 # The timestamp GitHub puts at the start of every log line.
 _TIMESTAMP = re.compile(r'^\d{4}-\d\d-\d\dT\S+Z ')
@@ -42,7 +45,8 @@ class Failure:
     """A job that failed in one attempt of one run.
 
     `recovered` is true when a later attempt of the same run passed, which
-    is what makes the tests in it look flaky rather than broken.
+    is what makes the tests in it look flaky rather than broken. `log_error`
+    says why the job's log couldn't be read, if it couldn't.
     """
 
     workflow: str
@@ -53,11 +57,32 @@ class Failure:
     tests: tuple[str, ...]
     recovered: bool
     reason: str = ''
+    log_error: str = ''
+
+
+def _output(log: str) -> str:
+    """Return what a job's steps printed, without timestamps or colour codes.
+
+    The runner prints each step's script before running it, between
+    `##[group]Run` and `##[endgroup]`. Those lines are left out, because an
+    error message in the script isn't one that happened.
+    """
+    lines: list[str] = []
+    in_script = False
+    for line in log.splitlines():
+        line = _TIMESTAMP.sub('', _COLOUR.sub('', line))
+        if line.startswith('##[group]Run '):
+            in_script = True
+        elif in_script:
+            in_script = not line.startswith('##[endgroup]')
+        else:
+            lines.append(line)
+    return '\n'.join(lines)
 
 
 def failed_tests(log: str) -> list[str]:
     """Return the tests pytest's short summary lists as failed, in order."""
-    return list(dict.fromkeys(_FAILED.findall(log)))
+    return list(dict.fromkeys(_FAILED.findall(_output(log))))
 
 
 def failure_reason(log: str) -> str:
@@ -68,13 +93,17 @@ def failure_reason(log: str) -> str:
     line usually says what went wrong.
     """
     found = ''
-    for line in log.splitlines():
-        line = _TIMESTAMP.sub('', line).strip()
+    for line in _output(log).splitlines():
+        line = line.strip()
         if line.startswith('##[error]Process completed'):
             continue
         if 'error' in line.lower():
             found = line
-    return found if len(found) <= _REASON_LENGTH else found[: _REASON_LENGTH - 1] + '…'
+    return _shorten(found)
+
+
+def _shorten(text: str) -> str:
+    return text if len(text) <= _REASON_LENGTH else text[: _REASON_LENGTH - 1] + '…'
 
 
 def test_name(test: str) -> str:
@@ -110,11 +139,14 @@ def _failed_jobs(repo: str, run: dict, attempt: int) -> list[Failure]:
     for job in jobs.get('jobs', []):
         if job['conclusion'] != 'failure':
             continue
+        log, log_error = '', ''
         try:
             log = _github.text(f'repos/{repo}/actions/jobs/{job["id"]}/logs')
-        except RuntimeError:
-            # Logs expire, and a job that never started has none.
-            log = ''
+        except RuntimeError as error:
+            # Logs expire, and a job that never started has none. The report
+            # gives the error, so that any other cause is noticed.
+            log_error = _shorten(' '.join(str(error).split()))
+        tests = tuple(failed_tests(log))
         found.append(
             Failure(
                 workflow=run['name'],
@@ -124,9 +156,10 @@ def _failed_jobs(repo: str, run: dict, attempt: int) -> list[Failure]:
                 else run['html_url'],
                 attempt=attempt,
                 job=job['name'],
-                tests=tuple(failed_tests(log)),
+                tests=tests,
                 recovered=recovered,
-                reason='' if failed_tests(log) else failure_reason(log),
+                reason='' if tests else failure_reason(log),
+                log_error=log_error,
             )
         )
     return found

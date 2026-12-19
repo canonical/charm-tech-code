@@ -181,11 +181,13 @@ def _failures(retro: Retro) -> str:
 
 def _failure_lines(retro: Retro, group: list[_ci.Failure]) -> list[str]:
     by_test: dict[str, list[_ci.Failure]] = collections.defaultdict(list)
-    # A job that failed outside pytest, gathered across its retries.
-    no_tests: dict[tuple[str, str], list[_ci.Failure]] = collections.defaultdict(list)
+    # A job with no failed tests to name, gathered across its retries. Attempts
+    # whose log couldn't be read are kept apart from those that failed outside
+    # pytest.
+    no_tests: dict[tuple[str, str, str], list[_ci.Failure]] = collections.defaultdict(list)
     for failure in group:
         if not failure.tests:
-            no_tests[failure.workflow, failure.job].append(failure)
+            no_tests[failure.workflow, failure.job, failure.log_error].append(failure)
         for test in failure.tests:
             by_test[test].append(failure)
     lines: list[str] = []
@@ -202,11 +204,17 @@ def _failure_lines(retro: Retro, group: list[_ci.Failure]) -> list[str]:
         else:
             tracked = 'No open issue mentions it.'
         lines.append(f'* `{test}` failed in {runs}. {tracked}{_history(retro, test)}')
-    for (workflow, job), failures in no_tests.items():
+    for (workflow, job, log_error), failures in no_tests.items():
         attempts = ', '.join(
             f'[{f.attempt}]({f.url})' for f in sorted(failures, key=lambda f: f.attempt)
         )
         label = 'attempt' if len(failures) == 1 else 'attempts'
+        if log_error:
+            lines.append(
+                f'* {workflow}, {job}, failed in {label} {attempts}, '
+                f"but its log couldn't be read: `{log_error}`"
+            )
+            continue
         reason = failures[-1].reason
         said = f' The last error was: `{reason}`' if reason else ''
         lines.append(
