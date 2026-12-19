@@ -83,8 +83,8 @@ def _notes_section(retro: Retro) -> str:
     counts = collections.Counter(change.kind for change in changes)
     lines = [
         '## Notes',
-        f'{_notes.word_count(retro.draft_notes)} words drafted and '
-        f'{_notes.word_count(retro.final_notes)} kept. '
+        f'{_notes.word_count(retro.draft_notes)} words drafted, and '
+        f'{_notes.word_count(retro.final_notes)} in the final notes. '
         f'{counts["edited"]} paragraphs edited, {counts["cut"]} cut and {counts["added"]} added.',
     ]
     if retro.release_has_notes is False:

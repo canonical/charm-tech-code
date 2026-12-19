@@ -627,6 +627,7 @@ def test_render():
     )
     report = _report.render(retro)
     assert '> a better title' in report
+    assert '2 words drafted, and 1 in the final notes. 0 paragraphs edited, 1 cut' in report
     assert '### Cut\n\n> Gone.' in report
     assert "doesn't contain the notes as merged" in report
     assert '- * Use X\n+ * Use `X`' in report
