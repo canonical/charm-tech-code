@@ -846,6 +846,8 @@ class TestCodeSpans:
                 "accept SQLiteStorage(Path(':memory:')) too",
                 "accept `SQLiteStorage(Path(':memory:'))` too",
             ),
+            ('raise ValueError(str(x)) early', 'raise `ValueError(str(x))` early'),
+            ('call _Abort(int(x)) now', 'call `_Abort(int(x))` now'),
             ('read ops._private.yaml', 'read `ops._private.yaml`'),
             # Dotted names and constants, which 3.10.0's titles left bare
             # and its review wrapped by hand.

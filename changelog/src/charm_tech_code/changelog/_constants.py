@@ -211,13 +211,17 @@ HOOK_TOOLS = (
     'unit-get',
 )
 
+# A call's parentheses, with one call inside them if there is one. Nothing in
+# them can be a space, so that ordinary brackets are left alone.
+_CALL = r'\((?:[^()\s]|\([^()\s]*\))*\)'
+
 CODE_WORD_REGEX = re.compile(
     r'(?<![\w`./@:-])(?:'
     r'\.?[\w-]+(?:/[\w.-]+)*/[\w-]+\.[A-Za-z]\w*\b(?![\w.]*/)'
-    r'|(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:\([^()\s]*\))?'
+    rf'|(?:[A-Za-z]\w*\.)*_\w+(?:\.\w+)*(?:{_CALL})?'
     r'|(?:[A-Za-z]\w*\.)*[A-Z][a-z\d]+(?:[A-Z][a-z\d]*)*(?:Error|Exception|Warning)\b'
-    r'(?:\([^()\s]*\))?'
-    r'|(?:[A-Za-z]\w*\.)*[A-Za-z]\w*\((?:[^()\s]|\([^()\s]*\))*\)'
+    rf'(?:{_CALL})?'
+    rf'|(?:[A-Za-z]\w*\.)*[A-Za-z]\w*{_CALL}'
     r'|[A-Za-z][\w-]*\w(?:\.[A-Za-z_]\w*)+\b(?![\w.]*/)'
     r'|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b'
     r'|[a-z][a-z\d]*(?:_[a-z\d]+)+\b'
