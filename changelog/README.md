@@ -40,7 +40,7 @@ Most of the rules are visible there:
 * **A contributor from outside the maintaining team is credited; a maintainer is not.** The team is built in (`CHARM_TECH_TEAM` in `_constants.py`), because it is the same for every repository we maintain, so a workflow has nothing to pass. When in doubt, leave someone off the list: over-crediting is visible in the draft release, and crediting nobody is not.
 * **A handle is only sometimes recoverable from the log.** `46688206+ducky-debugger@users.noreply.github.com` gives `@ducky-debugger`, GitHub's default for an account with a private email; where the log has no handle, the person is credited by name. With `--github-logins`, each pull request's author is looked up instead, and that login is the credit whichever address the commit came from. Someone on the team is not credited either way: not when the pull request's login is theirs, and not when the commit came from their address, whoever opened the pull request.
 * **`chore` is dropped on purpose.** Dependency bumps, charm pins and the release's own version bump are not what a reader came for, and `git log` still has them.
-* **The headings, their order and the commit-type map are fixed.** The format is common across our repositories. The one thing a repository can add is a section of its own for some of its features, with `--feature-section`.
+* **The headings, their order and the commit-type map are fixed.** The format is common across our repositories. A repository can add a section of its own for some of its features, with `--feature-section`, and the rest is the same everywhere.
 
 And the rules it doesn't show:
 

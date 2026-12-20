@@ -18,8 +18,9 @@
 None of this is injectable, and that is the point. The format is the same
 across the Charm Tech repositories, and the set of conventional-commit types
 is enforced by a shared CI check, so there is no second format for an
-adopting repository to supply. The one thing a repository can add is a
-section of its own for some of its features (`--feature-section`).
+adopting repository to supply. A repository can add a section of its own for
+some of its features (`--feature-section`) and list the names it exports, to
+be put in backticks (`--public-api`). Everything else is the same everywhere.
 """
 
 from __future__ import annotations
