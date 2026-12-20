@@ -1019,6 +1019,11 @@ class TestChangelogNone:
         assert infer_bump_size(categories) == 'patch'
         assert unlisted_changes(log) == ['feat: run events in a worker (#1)']
 
+    def test_a_subject_that_is_not_conventional_is_left_out_too(self):
+        log = git_log((FOCAL, 'Tidy the kettle (#1)', 'Changelog: none'))
+        assert not any(parse_git_log(log).values())
+        assert unlisted_changes(log) == ['Tidy the kettle (#1)']
+
     def test_mentioning_it_in_a_sentence_does_nothing(self):
         body = 'Adds support for a `Changelog: none` line.'
         log = git_log((FOCAL, 'feat: leave changes out (#1)', body))
