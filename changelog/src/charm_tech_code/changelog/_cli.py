@@ -154,8 +154,9 @@ def _feature_section_option(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar=('HEADING', 'REGEX'),
         help=(
-            'List the features whose summary matches REGEX under HEADING, after '
-            'the other features. They still count as features for the version.'
+            'List the features whose line in the changelog matches REGEX under '
+            'HEADING, after the other features. They still count as features for '
+            'the version.'
         ),
     )
 

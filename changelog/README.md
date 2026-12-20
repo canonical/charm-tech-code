@@ -73,7 +73,7 @@ Add `--github-logins` to `release-notes` or `changes-entry` to credit contributo
 
 Add `--public-api public-api.txt` to put the names a package exports in backticks too, such as `JujuVersion` or `Handle`, which nothing else tells apart from English. It is the same file `draft-release-notes` takes: a line per module, as `ops.testing: Context, State`. A single capitalised word is left alone at the start of a summary, where `Handle` is more likely to be a verb, and names in lower case are ignored.
 
-Add `--feature-section 'New rules' '\b[A-Z]+-\d{3}\b'` to list the features whose summary matches the pattern under a heading of their own, after the other features. They still count as features for the version.
+Add `--feature-section 'New rules' '\b[A-Z]+-\d{3}\b'` to list the features whose line in the changelog matches the pattern under a heading of their own, after the other features. The pattern is matched against the line as it's listed, so `^Add` rather than `^add`. They still count as features for the version.
 
 On a maintenance branch, add `--backports backports.json` to `changes-entry`, with each pull request's commits as `{"2789": [{"name": ..., "email": ..., "subject": ...}]}` (from `gh api repos/$REPO/pulls/2789/commits`).
 
