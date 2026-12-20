@@ -1023,10 +1023,24 @@ class TestChangelogNone:
         assert parse_git_log(log)['feat']
         assert unlisted_changes(log) == []
 
-    def test_a_breaking_change_is_always_listed(self):
-        log = git_log((FOCAL, 'feat!: replace it (#1)', 'Changelog: none'))
+    @pytest.mark.parametrize(
+        'subject', ['feat!: replace it (#1)', 'revert!: "feat: replace it" (#1)']
+    )
+    def test_a_change_with_an_exclamation_mark_is_always_listed(self, subject: str):
+        log = git_log((FOCAL, subject, 'Changelog: none'))
         assert parse_git_log(log)['breaking']
         assert unlisted_changes(log) == []
+
+    @pytest.mark.parametrize(
+        'subject', ['revert: "feat: add it" (#2)', 'revert: "feat!: replace it" (#2)']
+    )
+    def test_a_revert_that_counts_as_breaking_can_be_left_out(self, subject: str):
+        # The change it reverts may have been left out of an earlier release.
+        log = git_log((FOCAL, subject, 'Changelog: none'))
+        categories = parse_git_log(log, team=OPERATOR_TEAM)
+        assert not any(categories.values())
+        assert infer_bump_size(categories) == 'patch'
+        assert unlisted_changes(log) == [subject]
 
     def test_a_revert_still_cancels_with_it(self):
         log = git_log(

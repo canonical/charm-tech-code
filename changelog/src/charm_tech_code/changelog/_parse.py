@@ -285,7 +285,9 @@ def _parse_commit(
         reverts=_parse_reverts(body, repo),
         reverted_type=reverted_type,
         reverted_type_is_breaking=reverted_type_is_breaking,
-        # A breaking change is always listed, whatever its body says.
+        # A change with a `!` is always listed, whatever its body says. A revert
+        # without one isn't, even if it would count as breaking, so that the
+        # revert of a change that was left out can be left out too.
         unlisted=match.group('breaking') != '!' and bool(CHANGELOG_NONE_REGEX.search(body)),
     )
 

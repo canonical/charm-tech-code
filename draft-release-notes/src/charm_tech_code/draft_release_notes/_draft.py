@@ -52,8 +52,8 @@ SKIPPED_SUBJECT = re.compile(r'\Achore(?:\([^()]*\))?!?:|\AMerge commit from for
 SUBJECT_ONLY = re.compile(r'\A(?:ci|test)(?:\([^()]*\))?!?:')
 
 # The line in a commit's body that leaves it out of the changelog, as the
-# `changelog` package's `CHANGELOG_NONE_REGEX` has it. A breaking change is in
-# the changelog regardless.
+# `changelog` package's `CHANGELOG_NONE_REGEX` has it. A change with a `!` in
+# its title is in the changelog regardless.
 CHANGELOG_NONE = re.compile(r'^[ \t]*Changelog:[ \t]*none[ \t\r]*$', re.MULTILINE | re.IGNORECASE)
 BREAKING_SUBJECT = re.compile(r'\A[A-Za-z]+(?:\([^()]*\))?!:')
 
