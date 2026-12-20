@@ -263,7 +263,8 @@ REVERTS_REGEX = re.compile(
 # feature that isn't public: `feat` is the right type for it, so it can't be a
 # `chore`, but listing it tells a reader about something they can't find.
 # A carriage return is allowed for because a description edited in a browser
-# has them.
+# has them. It is matched inside an HTML comment or a code block too, so a
+# pull request template must not have it on a line of its own.
 CHANGELOG_NONE_REGEX = re.compile(
     r'^[ \t]*Changelog:[ \t]*none[ \t\r]*$', flags=re.MULTILINE | re.IGNORECASE
 )
