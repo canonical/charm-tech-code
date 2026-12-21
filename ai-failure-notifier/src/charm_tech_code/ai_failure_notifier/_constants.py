@@ -151,7 +151,9 @@ FINAL_LINES = 3
 # The summary tox prints after the command it ran has failed. The command's own
 # last words are above it, so these lines are skipped at the end of the tail
 # when choosing `final_lines`. An error from tox itself, such as a command that
-# is not in `allowlist_externals`, doesn't match, and is kept.
+# is not in `allowlist_externals`, doesn't match, and is kept. When several
+# environments run one after another and an earlier one fails, the later ones'
+# output comes after its failure, so their last lines are taken instead.
 TOX_SUMMARY = re.compile(
     r"""
     ^\s*(?:
@@ -160,6 +162,9 @@ TOX_SUMMARY = re.compile(
         |
         # "lint: FAIL code 1 (0.17 seconds)", one for each environment
         \S+:[ ](?:OK|SKIP|FAIL(?:[ ]code[ ]-?\d+)?)[ ]\(.*seconds\)$
+        |
+        # "lint: FAIL ✖ in 0.17 seconds", when another environment runs after it
+        \S+:[ ](?:OK[ ]✔|FAIL[ ]✖)[ ]in[ ].*seconds$
         |
         \[tox\][ ]unused[ ]config[ ]key\(s\):
         |

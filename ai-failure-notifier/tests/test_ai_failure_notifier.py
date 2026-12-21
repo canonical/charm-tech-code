@@ -529,6 +529,12 @@ class SignatureExtractionTests(unittest.TestCase):
                 'unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412',
                 '  lint: OK (1.20=setup[0.20]+cmd[1.00] seconds)',
             ],
+            'in parallel': [
+                'unit: exit 1 (0.15 seconds) /repo> uv pip install ops pid=412',
+                'unit: FAIL ✖ in 0.17 seconds',
+                'lint: OK ✔ in 1.20 seconds',
+                '  lint: OK (1.20=setup[0.20]+cmd[1.00] seconds)',
+            ],
         }
         for name, summary in summaries.items():
             with self.subTest(name):
