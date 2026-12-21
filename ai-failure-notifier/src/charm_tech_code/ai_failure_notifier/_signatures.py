@@ -168,7 +168,9 @@ def parse_job_log(
             break
 
     # The tail ends where the first failed step did. A failure with no exit code
-    # line, such as a timeout, falls back to the first marker of any kind.
+    # line, such as a timeout, falls back to the first marker of any kind. The
+    # system prompt describes this as the first `##[error]` marker. That's left
+    # as it is, because changing the prompt changes every run's output.
     error_idx = None
     for i, line in enumerate(lines):
         if STEP_FAILED.search(line):
