@@ -63,6 +63,17 @@ def test_two_approvals_given(monkeypatch, config, summary, capsys):
     assert '::error' not in capsys.readouterr().out
 
 
+def test_file_name_cannot_add_a_command(monkeypatch, config, summary, capsys):
+    pr = make_pr(['.github/release/x\n::warning::hello%0A.txt'])
+    assert run(monkeypatch, config, pr, []) == 1
+    lines = capsys.readouterr().out.splitlines()
+    commands = [line for line in lines if line.startswith('::')]
+    assert len(commands) == 1
+    assert commands[0].startswith('::error title=review-tier::0 of 2 approvals.')
+    assert '`.github/release/x ::warning::hello%250A.txt`' in commands[0]
+    assert '`.github/release/x ::warning::hello%0A.txt`' in summary.read_text()
+
+
 def test_no_approvals(monkeypatch, config, summary):
     assert run(monkeypatch, config, make_pr(), []) == 1
     assert 'nobody yet' in summary.read_text()

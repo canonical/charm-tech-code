@@ -52,7 +52,10 @@ def main(argv: list[str] | None = None) -> int:
     token = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
     pr, config, approved = _github.load(_github.GitHub(args.repo, token), args.pr)
     decision = decide(pr, config)
-    text = report(decision.required, decision.reason, approved)
+    # On one line, because a file name can have a newline in it, and Actions runs
+    # any line of output that starts with `::` as a command.
+    reason = ' '.join(decision.reason.split())
+    text = report(decision.required, reason, approved)
     print(text)
     if summary := os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(summary, 'a', encoding='utf-8') as f:
@@ -60,10 +63,9 @@ def main(argv: list[str] | None = None) -> int:
     if len(approved) >= decision.required:
         return 0
     # A workflow command, so the reason is on the PR's checks page as well as in the log.
-    print(
-        f'::error title=review-tier::{len(approved)} of {decision.required} approvals.'
-        f' {decision.reason}'
-    )
+    # Actions decodes `%0A` and the like in it, so a `%` has to be escaped.
+    message = f'{len(approved)} of {decision.required} approvals. {reason}'.replace('%', '%25')
+    print(f'::error title=review-tier::{message}')
     return 1
 
 
