@@ -163,13 +163,16 @@ def _requirement_names(requirements: Iterable[Any]) -> set[str]:
 # What can come after the name in a requirements file line: the end, extras, a
 # version, a marker, a direct reference, or an option such as `--hash`.
 _PLAIN_LINE = re.compile(_REQUIREMENT.pattern + r'\s*(?:$|[\[<>=!~;@(]|--)')
+_DIRECT_REFERENCE = re.compile(_REQUIREMENT.pattern + r'\s*(?:\[[^\]]*\]\s*)?@')
 
 
 def _requirements_file_entries(text: str) -> set[str]:
     """The package names in a requirements file, and the full text of any other line.
 
     A URL, a path, `-e`, `-r` or an option can bring in packages without
-    giving their names, so each one counts as an entry of its own.
+    giving their names, so each one counts as an entry of its own. A
+    `name @ URL` line gives both, so that changing where a package comes from
+    counts as adding it.
     """
     entries: set[str] = set()
     for raw in text.splitlines():
@@ -178,7 +181,26 @@ def _requirements_file_entries(text: str) -> set[str]:
         if not line or line.startswith('--hash'):
             continue
         plain = _PLAIN_LINE.match(line)
-        entries.add(_normalise(plain[1]) if plain else line)
+        if plain:
+            entries.add(_normalise(plain[1]))
+        if not plain or _DIRECT_REFERENCE.match(line):
+            entries.add(line)
+    return entries
+
+
+_PYPI = {'registry': 'https://pypi.org/simple'}
+
+
+def _uv_lock_entries(text: str) -> set[str]:
+    """The locked package names, and the source of each one that isn't from PyPI."""
+    entries: set[str] = set()
+    for package in tomllib.loads(text).get('package', []):
+        name = _normalise(package['name'])
+        entries.add(name)
+        source = package.get('source', _PYPI)
+        # The project itself has `.` as its source.
+        if source != _PYPI and '.' not in source.values():
+            entries.add(f'{name} from {" ".join(str(v) for v in source.values())}')
     return entries
 
 
@@ -192,7 +214,8 @@ def package_names(path: str, text: str) -> set[str]:
     requirements `.txt` file, `package.json` or `package-lock.json`.
 
     For `uv.lock` that is every locked package, so a new indirect dependency is
-    a new package. For `pyproject.toml` it is the project's dependencies, its
+    a new package, and the source of each one that isn't from PyPI, so a package
+    that moves to another source is too. For `pyproject.toml` it is the project's dependencies, its
     optional dependencies, its dependency groups, its build requirements and
     uv's `dev-dependencies`. For the npm files it is the declared dependencies,
     or every installed package in the lock. For a requirements file it is also
@@ -202,7 +225,7 @@ def package_names(path: str, text: str) -> set[str]:
     """
     name = path.rsplit('/', 1)[-1]
     if name == 'uv.lock':
-        return {_normalise(p['name']) for p in tomllib.loads(text).get('package', [])}
+        return _uv_lock_entries(text)
     if name == 'pyproject.toml':
         d = tomllib.loads(text)
         if 'poetry' in d.get('tool', {}):

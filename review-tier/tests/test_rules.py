@@ -213,6 +213,38 @@ def test_dependency_file_in_a_new_directory(config):
     )
 
 
+PYPI = '{ registry = "https://pypi.org/simple" }'
+
+
+def test_new_source_in_lock(config):
+    """Moving a package to another source counts, even with the same name and version."""
+    url = 'https://github.com/someone/ruff?rev=main#abc123'
+    base = f'[[package]]\nname = "ruff"\nversion = "1"\nsource = {PYPI}\n'
+    head = base.replace(PYPI, f'{{ git = "{url}" }}')
+    pr = make_pr(['uv.lock'], base={'uv.lock': base}, head={'uv.lock': head})
+    assert decide(pr, config).reason == f'A new dependency: `uv.lock` adds `ruff from {url}`.'
+    # Moving it back to PyPI isn't an addition.
+    pr = make_pr(['uv.lock'], base={'uv.lock': head}, head={'uv.lock': base})
+    assert decide(pr, config).required == 1
+
+
+def test_the_project_itself_has_no_source(config):
+    base = '[[package]]\nname = "charmlint"\nsource = { virtual = "." }\n'
+    head = base.replace('virtual', 'editable')
+    pr = make_pr(['uv.lock'], base={'uv.lock': base}, head={'uv.lock': head})
+    assert decide(pr, config).required == 1
+
+
+@pytest.mark.parametrize('name', ['ruff', 'ruff[extra]'])
+def test_new_source_in_a_requirements_file(config, name):
+    path = 'requirements.txt'
+    line = f'{name} @ git+https://github.com/someone/ruff'
+    pr = make_pr([path], base={path: 'ruff==1\n'}, head={path: f'{line}\n'})
+    assert decide(pr, config).reason == f'A new dependency: `{path}` adds `{line}`.'
+    pr = make_pr([path], base={path: f'{line}\n'}, head={path: f'{line}\nb==1\n'})
+    assert decide(pr, config).reason == f'A new dependency: `{path}` adds `b`.'
+
+
 def test_poetry_is_unreadable(config):
     path = 'pyproject.toml'
     base = '[tool.poetry.dependencies]\nops = "^3"\n'
@@ -356,6 +388,7 @@ def test_package_names_requirements():
         'typing-extensions',
         'ops',
         'jubilant',
+        'jubilant @ git+https://github.com/canonical/jubilant@abc',
         'pytest',
     }
 
