@@ -184,6 +184,7 @@ def test_link_text_is_still_checked_after_code(tmp_path: pathlib.Path, text: str
     [
         '- Item\n  - ```text\n    example\n    ```\n',
         '10. ```text\n    example\n    ```\n',
+        '<!-- Hidden.\n\n```text\nexample\n``` -->\n',
     ],
 )
 def test_link_text_is_still_checked_between_fences(tmp_path: pathlib.Path, text: str):

@@ -77,7 +77,8 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
         if fence is not None:
             if code:
                 blocked.add(number)
-            closing = rf' {{0,{indent + 3}}}{re.escape(fence)}{re.escape(fence[0])}*\s*'
+            # A comment around the fence can end on the closing fence's line.
+            closing = rf' {{0,{indent + 3}}}{re.escape(fence)}{re.escape(fence[0])}*\s*(?:-->\s*)?'
             if re.fullmatch(closing, line):
                 fence = None
             continue
