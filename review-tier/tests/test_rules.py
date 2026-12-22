@@ -418,18 +418,56 @@ BASE = 'line-limit = 100\nteam = ["a"]\n'
         ('line-limit = 100\n[second-review]\n', "missing the 'team' key"),
         (BASE + '[second-review]\noutside-author = true\n', "unknown key 'outside-author'"),
         (BASE + '[second-review]\noutside-authors = "yes"\n', 'must be true or false'),
-        (BASE + '[second-review.paths.api]\npaths = ["x"]\n', "missing the 'reason' key"),
-        (BASE + '[second-review.paths.api]\nreason = "r"\n', "missing the 'paths' key"),
+        (
+            BASE + '[second-review.paths.api]\npaths = ["x"]\n',
+            "[second-review.paths.api] is missing the 'reason' key",
+        ),
+        (
+            BASE + '[second-review.paths.api]\nreason = "r"\n',
+            "[second-review.paths.api] is missing the 'paths' key",
+        ),
         (BASE + '[second-review.paths.api]\nreason = "r"\npaths = []\n', 'has no paths'),
         (
             BASE
             + '[second-review.paths.api]\nreason = "r"\npaths = ["x"]\nexcept = []\nglob = 1\n',
             "[second-review.paths.api] has an unknown key 'glob'",
         ),
+        # A string would otherwise be read as a list of its letters.
+        (
+            BASE + '[second-review]\ndependency-files = "uv.lock"\n',
+            '[second-review]: `dependency-files` must be a list of strings',
+        ),
+        (
+            BASE + '[second-review.paths.api]\nreason = "r"\npaths = "src/*"\n',
+            '[second-review.paths.api]: `paths` must be a list of strings',
+        ),
+        (
+            BASE + '[second-review.paths.api]\nreason = "r"\npaths = ["x"]\nexcept = "y"\n',
+            '[second-review.paths.api]: `except` must be a list of strings',
+        ),
+        ('line-limit = 1\nteam = "a"\n[second-review]\n', '`team` must be a list of strings'),
+        ('line-limit = 1\nteam = [1]\n[second-review]\n', '`team` must be a list of strings'),
+        ('reviewers = "a"\n' + BASE + '[second-review]\n', '`reviewers` must be a list'),
+        ('label = ["a"]\n' + BASE + '[second-review]\n', '`label` must be a string'),
+        ('lable = "a"\n' + BASE + '[second-review]\n', "unknown key 'lable'"),
+        (BASE + 'second-review = true\n', '[second-review] must be a table'),
+        (BASE + '[second-review]\npaths = ["x"]\n', '[second-review.paths] must be a table'),
+        (
+            BASE + '[second-review.paths]\napi = ["x"]\n',
+            '[second-review.paths.api] must be a table',
+        ),
+        ('not = [toml', 'is not valid TOML'),
     ],
 )
 def test_parse_errors(text, words):
     with pytest.raises(SystemExit, match=re.escape(words)):
+        _config.parse(text)
+
+
+@pytest.mark.parametrize('value', ['"300"', '"abc"', '299.9', 'true', '-1'])
+def test_line_limit_must_be_a_whole_number(value):
+    text = f'line-limit = {value}\nteam = ["a"]\n[second-review]\n'
+    with pytest.raises(SystemExit, match='`line-limit` must be a whole number'):
         _config.parse(text)
 
 

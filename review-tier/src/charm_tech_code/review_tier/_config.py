@@ -19,6 +19,10 @@ from __future__ import annotations
 
 import dataclasses
 import tomllib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PATH = '.github/review-tier.toml'
 
@@ -50,45 +54,89 @@ class Config:
     label: str = 'full-review'
 
 
+_REQUIRED: Any = object()
+
+
+class _Table:
+    """A table from the file, whose getters check the type of each value.
+
+    A mistake exits with an error that names the table and the key, because a
+    value that's quietly misread could switch a condition off.
+    """
+
+    def __init__(self, value: Any, name: str, known: set[str]):
+        self.where = f'{PATH}: [{name}]' if name else PATH
+        if not isinstance(value, dict):
+            raise SystemExit(f'{self.where} must be a table.')
+        self.value = value
+        unknown = sorted(set(value) - known)
+        if unknown:
+            raise SystemExit(f'{self.where} has an unknown key {unknown[0]!r}.')
+
+    def _get(self, key: str, default: Any, ok: Callable[[Any], bool], kind: str) -> Any:
+        if key not in self.value:
+            if default is _REQUIRED:
+                raise SystemExit(f'{self.where} is missing the {key!r} key.')
+            return default
+        if not ok(self.value[key]):
+            raise SystemExit(f'{self.where}: `{key}` must be {kind}.')
+        return self.value[key]
+
+    def any(self, key: str, default: Any = _REQUIRED) -> Any:
+        return self._get(key, default, lambda v: True, '')
+
+    def string(self, key: str, default: Any = _REQUIRED) -> str:
+        return self._get(key, default, lambda v: isinstance(v, str), 'a string')
+
+    def strings(self, key: str, default: Any = _REQUIRED) -> tuple[str, ...]:
+        def ok(value: Any) -> bool:
+            return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+        return tuple(self._get(key, default, ok, 'a list of strings'))
+
+    def boolean(self, key: str, default: Any = _REQUIRED) -> bool:
+        return self._get(key, default, lambda v: isinstance(v, bool), 'true or false')
+
+    def whole_number(self, key: str, default: Any = _REQUIRED) -> int:
+        # The type rather than isinstance, because True is an int.
+        return self._get(key, default, lambda v: type(v) is int and v >= 0, 'a whole number')
+
+
 def parse(text: str) -> Config:
     """Parse the TOML configuration file.
 
     A missing key is an error, not a default, except for `reviewers`, which is
     the team list if it isn't given, `label`, `dependency-files`,
-    `outside-authors` and `except`. An unknown key in `[second-review]` or a
-    path rule is an error too.
+    `outside-authors` and `except`. An unknown key, or a value of the wrong
+    type, is an error too.
     """
     try:
-        d = tomllib.loads(text)
-        table = d['second-review']
-        rules: list[PathRule] = []
-        for name, rule in table.get('paths', {}).items():
-            unknown = set(rule) - {'reason', 'paths', 'except'}
-            if unknown:
-                raise SystemExit(
-                    f'{PATH}: [second-review.paths.{name}] has an unknown key'
-                    f' {sorted(unknown)[0]!r}.'
-                )
-            if not rule['paths']:
-                raise SystemExit(f'{PATH}: [second-review.paths.{name}] has no paths.')
-            rules.append(
-                PathRule(name, rule['reason'], tuple(rule['paths']), tuple(rule.get('except', ())))
-            )
-        unknown = set(table) - {'paths', 'dependency-files', 'outside-authors'}
-        if unknown:
-            raise SystemExit(f'{PATH}: [second-review] has an unknown key {sorted(unknown)[0]!r}.')
-        outside = table.get('outside-authors', True)
-        if not isinstance(outside, bool):
-            raise SystemExit(f'{PATH}: `outside-authors` must be true or false.')
-        team = d['team']
-        return Config(
-            team=frozenset(login.lower() for login in team),
-            reviewers=frozenset(login.lower() for login in d.get('reviewers', team)),
-            line_limit=int(d['line-limit']),
-            path_rules=tuple(rules),
-            dependency_files=tuple(table.get('dependency-files', ())),
-            outside_authors=outside,
-            label=d.get('label', 'full-review'),
-        )
-    except KeyError as e:
-        raise SystemExit(f'{PATH} is missing the {e.args[0]!r} key.') from None
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise SystemExit(f'{PATH} is not valid TOML: {e}.') from None
+    top = _Table(data, '', {'line-limit', 'team', 'reviewers', 'label', 'second-review'})
+    second = _Table(
+        top.any('second-review'),
+        'second-review',
+        {'paths', 'dependency-files', 'outside-authors'},
+    )
+    paths = second.any('paths', {})
+    if not isinstance(paths, dict):
+        raise SystemExit(f'{PATH}: [second-review.paths] must be a table.')
+    rules: list[PathRule] = []
+    for name, value in paths.items():
+        rule = _Table(value, f'second-review.paths.{name}', {'reason', 'paths', 'except'})
+        globs = rule.strings('paths')
+        if not globs:
+            raise SystemExit(f'{rule.where} has no paths.')
+        rules.append(PathRule(name, rule.string('reason'), globs, rule.strings('except', ())))
+    team = top.strings('team')
+    return Config(
+        team=frozenset(login.lower() for login in team),
+        reviewers=frozenset(login.lower() for login in top.strings('reviewers', team)),
+        line_limit=top.whole_number('line-limit'),
+        path_rules=tuple(rules),
+        dependency_files=second.strings('dependency-files', ()),
+        outside_authors=second.boolean('outside-authors', True),
+        label=top.string('label', 'full-review'),
+    )
