@@ -1,5 +1,7 @@
 # How many approvals a PR needs: read by .github/workflows/review-tier.yaml
-# from the base branch, so a PR can't change the rules it is judged by.
+# from the base branch, so a PR can't change the conditions it is judged by.
+# The workflow does come from the PR, so the ruleset also has to require two
+# approvals for it and for this file.
 # One approval is the default. Two are needed when one of the conditions
 # below holds, or when the `full-review` label has ever been added to the PR
 # (the way to ask for two for a security-sensitive change, which no path rule
@@ -75,6 +77,9 @@ except = [
 
 [second-review.paths.review-rules]
 # Not one of the four conditions on the written list: added so that a change
-# to how many approvals a PR needs is itself reviewed by two people.
+# to how many approvals a PR needs is itself reviewed by two people. The
+# ruleset is what enforces that for the workflow, since a PR that edits the
+# workflow can stop this check from running. This rule puts the reason in the
+# check's summary.
 reason = "the review rules this check applies"
 paths = [".github/review-tier.toml", ".github/workflows/review-tier.yaml"]

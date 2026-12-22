@@ -2,7 +2,7 @@
 
 Decides how many approvals a pull request needs, and fails until it has them.
 
-The repository's ruleset requires one approval and this check as a required status. A PR passes with one approval unless it meets one of the conditions in the configuration that ask for a second review, and then it needs two. The configuration is read from the PR's base branch, never its head, so a PR can't change the rules it's judged by.
+The repository's ruleset requires one approval and this check as a required status. A PR passes with one approval unless it meets one of the conditions in the configuration that ask for a second review, and then it needs two. The configuration is read from the PR's base branch, never its head, so a PR can't change the conditions it's judged by. The workflow that runs the check does come from the PR, so [the ruleset has to protect it](#what-the-check-assumes).
 
 ## When a PR needs two approvals
 
@@ -80,6 +80,8 @@ The check only decides anything when its workflow runs, and it trusts the rulese
 * The `pull_request` types include `labeled` and `unlabeled`, so adding the `full-review` label fails the check straight away rather than at the next push, and `edited`, so the check runs again when the PR's base branch changes. The `pull_request_review` types include `submitted` and `dismissed`, so the check notices a new approval, or one taken away.
 * The step sets `GITHUB_TOKEN` from `github.token`. Actions doesn't put the token in the environment by default, and without it the check makes unauthenticated API calls, which are limited to 60 an hour for each IP address, and runner addresses are shared.
 * The ruleset requires one approval, dismisses stale approvals when new commits are pushed, and requires this check's job (`review-tier` above) to pass. The check counts an approval no matter which commit it was given on, so without dismissal an approval of an earlier, smaller change keeps counting after a push.
+* The ruleset also requires two approvals from the team for `.github/review-tier.toml` and the workflow file, using "Required reviewers" in its pull request rule. For `pull_request` and `pull_request_review`, Actions uses the workflow file from the PR's merge commit, so a PR that edits the workflow can make the check pass. A path rule in the configuration can't prevent that, because the edited workflow is what would apply it. The ruleset isn't part of the PR.
+* Reviewers look closely at any change to `.github/workflows/`. A PR could add a different workflow with a job of the same name, and the ruleset rule above doesn't cover that.
 
 ## Developing
 
