@@ -156,6 +156,28 @@ def _requirement_names(requirements: Iterable[Any]) -> set[str]:
     return names
 
 
+# What can come after the name in a requirements file line: the end, extras, a
+# version, a marker, a direct reference, or an option such as `--hash`.
+_PLAIN_LINE = re.compile(_REQUIREMENT.pattern + r'\s*(?:$|[\[<>=!~;@(]|--)')
+
+
+def _requirements_file_entries(text: str) -> set[str]:
+    """The package names in a requirements file, and the full text of any other line.
+
+    A URL, a path, `-e`, `-r` or an option can bring in packages without
+    giving their names, so each one counts as an entry of its own.
+    """
+    entries: set[str] = set()
+    for raw in text.splitlines():
+        # As in pip, a `#` only starts a comment after whitespace: `#egg=` doesn't.
+        line = re.sub(r'(?:^|\s+)#.*$', '', raw).rstrip('\\').strip()
+        if not line or line.startswith('--hash'):
+            continue
+        plain = _PLAIN_LINE.match(line)
+        entries.add(_normalise(plain[1]) if plain else line)
+    return entries
+
+
 _NPM_KEYS = ('dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies')
 
 
@@ -169,8 +191,9 @@ def package_names(path: str, text: str) -> set[str]:
     a new package. For `pyproject.toml` it is the project's dependencies, its
     optional dependencies, its dependency groups, its build requirements and
     uv's `dev-dependencies`. For the npm files it is the declared dependencies,
-    or every installed package in the lock. Raises ValueError for a file of
-    another kind, or one that doesn't parse.
+    or every installed package in the lock. For a requirements file it is also
+    the full text of each line that isn't a plain requirement. Raises ValueError
+    for a file of another kind, or one that doesn't parse.
     """
     name = path.rsplit('/', 1)[-1]
     if name == 'uv.lock':
@@ -192,8 +215,7 @@ def package_names(path: str, text: str) -> set[str]:
         packages = json.loads(text).get('packages', {})
         return {k.rsplit('node_modules/', 1)[-1] for k in packages if k}
     if name.endswith('.txt'):
-        lines = (line.split('#', 1)[0].strip() for line in text.splitlines())
-        return _requirement_names(line for line in lines if line and not line.startswith('-'))
+        return _requirements_file_entries(text)
     raise ValueError('not a dependency file the check knows how to read')
 
 

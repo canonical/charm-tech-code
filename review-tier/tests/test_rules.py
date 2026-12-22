@@ -313,11 +313,46 @@ def test_package_names_pyproject():
 
 def test_package_names_requirements():
     text = (
-        '# A comment.\n-r other.txt\n'
+        '# A comment.\n\n'
         'hyrum==1.0.0 \\\n    --hash=sha256:00\n'
         'packaging==26.4  # via hyrum\n'
+        'Typing_Extensions\n'
+        'ops[testing] ; python_version > "3.10"\n'
+        'jubilant @ git+https://github.com/canonical/jubilant@abc\n'
+        'pytest == 9 --hash=sha256:00\n'
     )
-    assert package_names('.github/agent/hyrum-requirements.txt', text) == {'hyrum', 'packaging'}
+    assert package_names('.github/agent/hyrum-requirements.txt', text) == {
+        'hyrum',
+        'packaging',
+        'typing-extensions',
+        'ops',
+        'jubilant',
+        'pytest',
+    }
+
+
+@pytest.mark.parametrize(
+    'line',
+    [
+        'git+https://github.com/someone/x',
+        '-e git+https://github.com/someone/x#egg=x',
+        'https://example.com/x.whl',
+        './local/x',
+        'local/x',
+        '-r other.txt',
+        '--extra-index-url https://example.com/simple',
+    ],
+)
+def test_requirements_line_without_a_plain_name(config, line):
+    """A line that isn't a plain requirement is an entry of its own."""
+    path = 'requirements.txt'
+    base = 'hyrum==1.0.0\ngit+https://github.com/a/b\n'
+    added = make_pr([path], base={path: base}, head={path: f'{base}{line}  # Why.\n'})
+    assert decide(added, config).reason == f'A new dependency: `{path}` adds `{line}`.'
+    # A bump of something else in a file that already has the line isn't an addition.
+    before = f'{base}{line}\n'
+    bumped = before.replace('1.0.0', '1.0.1')
+    assert decide(make_pr([path], base={path: before}, head={path: bumped}), config).required == 1
 
 
 def test_package_names_npm():
