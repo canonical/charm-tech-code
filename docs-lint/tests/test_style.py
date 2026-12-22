@@ -179,9 +179,47 @@ def test_link_text_is_still_checked_after_code(tmp_path: pathlib.Path, text: str
 
 
 @pytest.mark.usefixtures('vale_binary')
-def test_link_text_is_not_checked_in_a_fence_on_a_list_item_line(tmp_path: pathlib.Path):
-    text = '# Links\n\n- ```markdown\n  See [here](https://example.com).\n  ```\n'
-    assert 'CharmTech.LinkText' not in _checks(tmp_path, text)
+@pytest.mark.parametrize(
+    'text',
+    [
+        '- Item\n  - ```text\n    example\n    ```\n',
+        '10. ```text\n    example\n    ```\n',
+    ],
+)
+def test_link_text_is_still_checked_between_fences(tmp_path: pathlib.Path, text: str):
+    """If the end of the first fence were missed, it would run on to the second."""
+    text = f'# Links\n\n{text}\nSee [here](x).\n\n```text\nexample\n```\n'
+    assert 'CharmTech.LinkText' in _checks(tmp_path, text)
+
+
+@pytest.mark.usefixtures('vale_binary')
+@pytest.mark.parametrize(
+    'text',
+    [
+        '- ```markdown\n  See [here](https://example.com).\n  ```\n',
+        '- Item\n  - ```markdown\n    See [here](https://example.com).\n    ```\n',
+        '10. ```markdown\n    See [here](https://example.com).\n    ```\n',
+    ],
+)
+def test_link_text_is_not_checked_in_a_fence_on_a_list_item_line(
+    tmp_path: pathlib.Path, text: str
+):
+    assert 'CharmTech.LinkText' not in _checks(tmp_path, f'# Links\n\n{text}')
+
+
+@pytest.mark.usefixtures('vale_binary')
+def test_text_after_a_fence_that_never_closes_is_read_as_text(tmp_path: pathlib.Path):
+    text = (
+        '# Links\n\n'
+        '```text\n'
+        'Write `[here](x)` to show it.\n\n'
+        '<!-- vale off -->\n\nSee [here](x).\n\n<!-- vale on -->\n\n'
+        'See [here](y).\n'
+    )
+    path = tmp_path / 'snippet.md'
+    path.write_text(text, encoding='utf-8')
+    alerts = run_vale(['snippet.md'], cwd=tmp_path)
+    assert {a.line for a in alerts if a.check == 'CharmTech.LinkText'} == {12}
 
 
 @pytest.mark.usefixtures('vale_binary')

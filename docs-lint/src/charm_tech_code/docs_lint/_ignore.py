@@ -58,17 +58,30 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
     blocked: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     fence: str | None = None
-    opened = 0
+    opened = indent = 0
     code = False
     off = False
-    for number, line in enumerate(lines, start=1):
+    misread: set[int] = set()
+    number = 0
+    while number < len(lines) or fence is not None:
+        if number == len(lines):
+            # A fence that never closes is more likely one this scan misread than
+            # code, and an alert the author can see is better than a lost one. So
+            # the scan goes back, and reads from the opening line on as text.
+            misread.add(opened)
+            blocked.difference_update(range(opened, len(lines) + 1))
+            number = opened - 1
+            fence = None
+        line = lines[number]
+        number += 1
         if fence is not None:
             if code:
                 blocked.add(number)
-            if re.fullmatch(rf' {{0,3}}{re.escape(fence)}{re.escape(fence[0])}*\s*', line):
+            closing = rf' {{0,{indent + 3}}}{re.escape(fence)}{re.escape(fence[0])}*\s*'
+            if re.fullmatch(closing, line):
                 fence = None
             continue
-        if match := _MD_FENCE.match(line):
+        if number not in misread and (match := _MD_FENCE.match(line)):
             marker, info = match.groups()
             directive = _directive(info)
             if marker[0] == ':' and directive not in CODE_DIRECTIVES:
@@ -77,6 +90,8 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
                 continue
             fence = marker
             opened = number
+            # In a list item, the closing fence is indented as far as the item's text.
+            indent = match.start(1) if line[: match.start(1)].strip() else 0
             # A backtick or tilde fence is code unless it is a directive (such
             # as a note) that holds prose.
             code = directive is None or directive in CODE_DIRECTIVES
@@ -91,10 +106,6 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
             blocked.add(number)
             continue
         spans[number] = [(m.start() + 1, m.end()) for m in _MD_CODE_SPAN.finditer(line)]
-    if fence is not None and code:
-        # A fence that never closes is more likely one this scan misread than
-        # code, and an alert the author can see is better than a lost one.
-        blocked.difference_update(range(opened, len(lines) + 1))
     return blocked, spans
 
 
