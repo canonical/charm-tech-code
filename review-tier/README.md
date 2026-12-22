@@ -16,7 +16,7 @@ A PR needs two approvals if any of these holds:
 
 The check tries every condition, and the summary lists each one that holds, naming the paths and packages, so a PR page shows everything that asked for a second approval. When none holds, the check passes even if nobody has approved the PR yet, because the ruleset is what requires the first approval.
 
-When a PR needs two approvals, an approval counts if it's from someone on the `reviewers` list in the configuration (the team list, if there's no `reviewers` list), other than the author, and it's still that reviewer's latest decision: requesting changes, or having the approval dismissed, takes it away. Each reviewer counts once.
+When a PR needs two approvals, an approval counts if it's from someone on the `reviewers` list in the configuration (the team list, if there's no `reviewers` list), other than the author, and it's still that reviewer's latest decision: requesting changes, or having the approval dismissed, takes it away. Each reviewer counts once. On a PR from a first-time contributor's fork, the run that an approval starts may wait for someone to approve the workflow run, and until then the check shows its previous result.
 
 ## Configuration
 
