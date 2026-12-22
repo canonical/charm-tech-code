@@ -76,10 +76,9 @@ except = [
 ]
 
 [second-review.paths.review-rules]
-# Not one of the four conditions on the written list: added so that a change
-# to how many approvals a PR needs is itself reviewed by two people. The
-# ruleset is what enforces that for the workflow, since a PR that edits the
-# workflow can stop this check from running. This rule puts the reason in the
-# check's summary.
+# So that a change to how many approvals a PR needs is itself reviewed by two
+# people. The ruleset is what enforces that for the workflow, since a PR that
+# edits the workflow can stop this check from running. This rule puts the
+# reason in the check's summary.
 reason = "the review rules this check applies"
 paths = [".github/review-tier.toml", ".github/workflows/review-tier.yaml"]
