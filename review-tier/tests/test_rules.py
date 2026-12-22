@@ -213,6 +213,15 @@ def test_dependency_file_in_a_new_directory(config):
     )
 
 
+def test_poetry_is_unreadable(config):
+    path = 'pyproject.toml'
+    base = '[tool.poetry.dependencies]\nops = "^3"\n'
+    pr = make_pr([path], base={path: base}, head={path: f'{base}requests = "^2"\n'})
+    decision = decide(pr, config)
+    assert decision.required == 2
+    assert 'its packages could not be read (it uses Poetry)' in decision.reason
+
+
 def test_renamed_dependency_file(config):
     # charmlint's PR #86 moved python/pyproject.toml to the root.
     old, new = 'python/pyproject.toml', 'pyproject.toml'

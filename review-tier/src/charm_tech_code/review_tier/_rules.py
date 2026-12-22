@@ -197,13 +197,16 @@ def package_names(path: str, text: str) -> set[str]:
     uv's `dev-dependencies`. For the npm files it is the declared dependencies,
     or every installed package in the lock. For a requirements file it is also
     the full text of each line that isn't a plain requirement. Raises ValueError
-    for a file of another kind, or one that doesn't parse.
+    for a file of another kind, one that doesn't parse, or a `pyproject.toml`
+    that uses Poetry.
     """
     name = path.rsplit('/', 1)[-1]
     if name == 'uv.lock':
         return {_normalise(p['name']) for p in tomllib.loads(text).get('package', [])}
     if name == 'pyproject.toml':
         d = tomllib.loads(text)
+        if 'poetry' in d.get('tool', {}):
+            raise ValueError('it uses Poetry')
         project = d.get('project', {})
         lists = [project.get('dependencies', []), d.get('build-system', {}).get('requires', [])]
         lists += project.get('optional-dependencies', {}).values()
