@@ -213,6 +213,26 @@ def test_dependency_file_in_a_new_directory(config):
     )
 
 
+def test_renamed_dependency_file(config):
+    # charmlint's PR #86 moved python/pyproject.toml to the root.
+    old, new = 'python/pyproject.toml', 'pyproject.toml'
+    pr = make_pr([(new, old)], base={old: PYPROJECT}, head={new: PYPROJECT})
+    assert decide(pr, config).required == 1
+
+
+def test_renamed_dependency_file_that_adds_a_package(config):
+    old, new = 'requirements-dev.txt', 'dev/requirements.txt'
+    pr = make_pr([(new, old)], base={old: 'a==1\n'}, head={new: 'a==1\nb==1\n'})
+    assert decide(pr, config).reason == f'A new dependency: `{new}` adds `b`.'
+
+
+def test_file_renamed_to_a_dependency_file(config):
+    """Packages in a file that wasn't a dependency file are new ones."""
+    old, new = 'notes.txt', 'requirements.txt'
+    pr = make_pr([(new, old)], base={old: 'a==1\n'}, head={new: 'a==1\n'})
+    assert decide(pr, config).reason == f'A new dependency: `{new}` adds `a`.'
+
+
 def test_unreadable_dependency_file(config):
     pr = make_pr(['uv.lock'], base={'uv.lock': lock()}, head={'uv.lock': 'not = [toml'})
     decision = decide(pr, config)

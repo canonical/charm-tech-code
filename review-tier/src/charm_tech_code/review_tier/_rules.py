@@ -115,19 +115,23 @@ def _list_paths(paths: list[str]) -> str:
 def added_dependencies(pr: PullRequest, patterns: Iterable[str]) -> list[str]:
     """A description of each package a dependency file gains, by file.
 
-    A version bump of a package that is already there isn't an addition. A
-    file the check can't read (an unknown kind, or one that doesn't parse)
-    counts as adding a dependency, since nothing shows that it doesn't.
+    A version bump of a package that is already there isn't an addition, and
+    nor is renaming the file. A file the check can't read (an unknown kind, or
+    one that doesn't parse) counts as adding a dependency, since nothing shows
+    that it doesn't.
     """
     out: list[str] = []
-    for path in sorted({p for p, _ in pr.files}):
+    for path, previous in sorted(dict(pr.files).items()):
         if not matches(path, patterns):
             continue
-        base, head = pr.read(path, 'base'), pr.read(path, 'head')
+        # A renamed file is compared with the one it came from, but only if that
+        # was a dependency file too. If it wasn't, its packages weren't dependencies.
+        base_path = previous if previous and matches(previous, patterns) else path
+        base, head = pr.read(base_path, 'base'), pr.read(path, 'head')
         if head is None:
             continue  # A dependency file that was removed adds nothing.
         try:
-            names = package_names(path, base) if base is not None else set()
+            names = package_names(base_path, base) if base is not None else set()
             new = sorted(package_names(path, head) - names)
         # TOMLDecodeError and JSONDecodeError are both ValueErrors. The others
         # are a file that parses but isn't shaped like a dependency file.
