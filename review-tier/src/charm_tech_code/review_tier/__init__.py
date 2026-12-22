@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-"""Decide how many approvals a pull request needs, and check it has them.
+"""Decide whether a pull request needs a second approval, and check it has two if so.
 
 A pull request needs one approval, unless a configured condition asks for two:
 a changed path on a path rule, a new dependency, a non-trivial PR from outside

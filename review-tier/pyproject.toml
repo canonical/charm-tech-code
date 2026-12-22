@@ -1,7 +1,7 @@
 [project]
 name = "charm-tech-code-review-tier"
 version = "0.1.0"
-description = "Decide how many approvals a pull request needs, and check it has them."
+description = "Decide whether a pull request needs a second approval, and check that it has two if so."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [

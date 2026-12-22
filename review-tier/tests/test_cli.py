@@ -38,12 +38,17 @@ def run(monkeypatch, config, pr, approved):
     return _cli.main(['2900'])
 
 
-def test_one_approval(monkeypatch, config, summary, capsys):
+@pytest.mark.parametrize(
+    ('approved', 'words'), [([], '0 (nobody yet)'), (['dwilding'], '1 (@dwilding)')]
+)
+def test_one_approval_needed(monkeypatch, config, summary, capsys, approved, words):
+    """The check passes with or without the approval, which the ruleset requires."""
     pr = make_pr(['src/charmlint/_linter.py'])
-    assert run(monkeypatch, config, pr, ['dwilding']) == 0
+    assert run(monkeypatch, config, pr, approved) == 0
     text = summary.read_text()
     assert 'review-tier: No second review needed, 1 approval needed' in text
-    assert 'Current approvals: 1 (@dwilding)' in text
+    assert 'The ruleset requires the one approval, so this check passes without it.' in text
+    assert f'Current approvals: {words}' in text
     assert '::error' not in capsys.readouterr().out
 
 
@@ -74,9 +79,12 @@ def test_file_name_cannot_add_a_command(monkeypatch, config, summary, capsys):
     assert '`.github/release/x ::warning::hello%0A.txt`' in summary.read_text()
 
 
-def test_no_approvals(monkeypatch, config, summary):
-    assert run(monkeypatch, config, make_pr(), []) == 1
-    assert 'nobody yet' in summary.read_text()
+def test_two_approvals_needed_and_none_given(monkeypatch, config, summary, capsys):
+    assert run(monkeypatch, config, make_pr(['src/charmlint/_cli.py']), []) == 1
+    text = summary.read_text()
+    assert 'Current approvals: 0 (nobody yet)' in text
+    assert 'The ruleset requires' not in text
+    assert '::error title=review-tier::0 of 2 approvals.' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

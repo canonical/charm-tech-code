@@ -13,12 +13,13 @@
 # limitations under the License.
 
 
-"""The console script: decide how many approvals a PR needs, count them, pass or fail.
+"""The console script: decide if a PR needs two approvals, count them, pass or fail.
 
 It reads `GITHUB_REPOSITORY` and `GITHUB_TOKEN` (or `GH_TOKEN`) from the
 environment, takes the PR number as its argument, writes the decision to
-`$GITHUB_STEP_SUMMARY` when there is one, and exits non-zero until the PR has
-the approvals it needs.
+`$GITHUB_STEP_SUMMARY` when there is one, and exits non-zero while a PR that
+needs two approvals has fewer. When one is enough it passes straight away, since
+the ruleset is what requires that one.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ def report(required: int, reason: str, approved: list[str]) -> str:
     """The Markdown the check shows: how many approvals are needed, why, and who approved."""
     who = ', '.join(f'@{a}' for a in approved) or 'nobody yet'
     heading = 'Second review requested' if required > 1 else 'No second review needed'
+    if required == 1:
+        reason += ' The ruleset requires the one approval, so this check passes without it.'
     return (
         f'### review-tier: {heading}, {required} approval{"s" if required > 1 else ""} needed\n\n'
         f'{reason}\n\n'
@@ -60,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     if summary := os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(summary, 'a', encoding='utf-8') as f:
             f.write(text)
-    if len(approved) >= decision.required:
+    if decision.required == 1 or len(approved) >= decision.required:
         return 0
     # A workflow command, so the reason is on the PR's checks page as well as in the log.
     # Actions decodes `%0A` and the like in it, so a `%` has to be escaped.
