@@ -531,6 +531,27 @@ class TestConsoleScript:
         assert '## docs: a how-to for brewing (#9)\n\nBrew.' in user
         assert f'Documentation pages: {DOCS}/howto/brew/' in user
 
+    @pytest.mark.parametrize(
+        'directory, extra, warned',
+        [
+            ('.', [], False),
+            # The commits list paths from the root, so none of them is found here.
+            ('docs', [], True),
+            ('.', ['--docs-dir', 'dosc'], True),
+        ],
+    )
+    def test_says_when_the_documentation_is_not_there(
+        self, files, monkeypatch, tmp_path, capsys, checkout, directory, extra, warned
+    ):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        monkeypatch.chdir(checkout / directory)
+        commits = tmp_path / 'commits.txt'
+        commits.write_text(commits_log(('docs: brewing (#9)', 'Brew.', ['docs/howto/brew.md'])))
+        with mock.patch.object(urllib.request, 'urlopen', model_says('A routine release.')):
+            assert self.run(files, '--commits', str(commits), '--docs-url', DOCS, *extra) == 0
+        assert ('no documentation pages are linked' in capsys.readouterr().err) is warned
+
     def test_sends_the_public_api(self, files, monkeypatch, tmp_path):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')

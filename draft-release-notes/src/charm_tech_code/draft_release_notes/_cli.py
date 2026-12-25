@@ -224,6 +224,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         _write(args, placeholder(args.version, reason), None, reason)
         return 0
 
+    # Every page would be left out as one that isn't there any more.
+    docs_dir = args.docs_dir.strip('/')
+    if args.commits and args.docs_url and not pathlib.Path(docs_dir).is_dir():
+        print(
+            f'{docs_dir} is not a directory here, so no documentation pages are linked:'
+            ' run from the root of the checkout.',
+            file=sys.stderr,
+        )
+
     exemplars = pathlib.Path(args.exemplars).read_text() if args.exemplars else ''
     commits = (
         commit_digest(
