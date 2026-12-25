@@ -107,8 +107,8 @@ def parse(text: str) -> Config:
 
     A missing key is an error, not a default, except for `reviewers`, which is
     the team list if it isn't given, `label`, `dependency-files`,
-    `outside-authors` and `except`. An unknown key, or a value of the wrong
-    type, is an error too.
+    `outside-authors` and `except`. An unknown key, a value of the wrong type,
+    or nobody whose approval could count, is an error too.
     """
     try:
         data = tomllib.loads(text)
@@ -131,9 +131,12 @@ def parse(text: str) -> Config:
             raise SystemExit(f'{rule.where} has no paths.')
         rules.append(PathRule(name, rule.string('reason'), globs, rule.strings('except', ())))
     team = top.strings('team')
+    reviewers = top.strings('reviewers', team)
+    if not reviewers:
+        raise SystemExit(f'{PATH} has no reviewers, so no approval would count.')
     return Config(
         team=frozenset(login.lower() for login in team),
-        reviewers=frozenset(login.lower() for login in top.strings('reviewers', team)),
+        reviewers=frozenset(login.lower() for login in reviewers),
         line_limit=top.whole_number('line-limit'),
         path_rules=tuple(rules),
         dependency_files=second.strings('dependency-files', ()),

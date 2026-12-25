@@ -40,7 +40,7 @@ paths = [".github/workflows/publish.yaml", ".github/release/*"]
 except = [".github/release/README.md"]
 ```
 
-`line-limit`, `team` and the `[second-review]` table are required, and so are `reason` and a non-empty `paths` in each path rule. A missing key, an unknown key or a value of the wrong type is an error that names the key. `tests/fixtures/review-tier-charmlint.toml` is the configuration proposed for `canonical/charmlint`.
+`line-limit`, `team` and the `[second-review]` table are required, and so are `reason` and a non-empty `paths` in each path rule. A missing key, an unknown key or a value of the wrong type is an error that names the key. It's also an error if the `reviewers` list (or `team`, without one) is empty, since no approval would count. `tests/fixtures/review-tier-charmlint.toml` is the configuration proposed for `canonical/charmlint`.
 
 ## Running it
 

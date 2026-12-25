@@ -480,6 +480,13 @@ def test_reviewers_default_to_team():
     assert _config.parse(text).reviewers == {'someone'}
 
 
+def test_team_can_be_empty_if_there_are_reviewers():
+    # Every author then counts as outside the team.
+    config = _config.parse('line-limit = 1\nteam = []\nreviewers = ["a"]\n[second-review]\n')
+    assert config.team == frozenset()
+    assert config.reviewers == {'a'}
+
+
 BASE = 'line-limit = 100\nteam = ["a"]\n'
 
 
@@ -529,6 +536,8 @@ BASE = 'line-limit = 100\nteam = ["a"]\n'
             BASE + '[second-review.paths]\napi = ["x"]\n',
             '[second-review.paths.api] must be a table',
         ),
+        ('line-limit = 1\nteam = []\n[second-review]\n', 'has no reviewers'),
+        ('reviewers = []\n' + BASE + '[second-review]\n', 'has no reviewers'),
         ('not = [toml', 'is not valid TOML'),
     ],
 )
