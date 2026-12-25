@@ -75,6 +75,8 @@ def commit_digest(log_text: str, *, docs_url: str | None = None, docs_dir: str =
     is also given as the address it is published at, so that the model can
     link it rather than ask for the link: `docs/howto/secure-your-charm.md` under
     `https://example.com/docs` is `https://example.com/docs/howto/secure-your-charm/`.
+    A page that isn't in the working directory, which should be the root of the
+    checkout, was moved or removed in the release, so its address isn't given.
     """
     sections: list[str] = []
     for record in log_text.split('\x1e'):
@@ -96,8 +98,10 @@ def commit_digest(log_text: str, *, docs_url: str | None = None, docs_dir: str =
             shown = ', '.join(files[:MAX_FILES])
             more = f' (and {len(files) - MAX_FILES} more)' if len(files) > MAX_FILES else ''
             lines.append(f'Files: {shown}{more}')
-        pages = [doc_page_url(f, docs_url, docs_dir) for f in files] if docs_url else []
-        pages = [page for page in pages if page]
+        pages: list[str] = []
+        if docs_url:
+            present = [f for f in files if pathlib.Path(f).is_file()]
+            pages = [url for f in present if (url := doc_page_url(f, docs_url, docs_dir))]
         if pages:
             lines.append(f'Documentation pages: {", ".join(pages)}')
         sections.append('\n'.join(lines).strip())

@@ -218,6 +218,18 @@ class TestUserPrompt:
         assert 'Exemplar' not in prompt
 
 
+@pytest.fixture
+def checkout(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """Work from the root of a checkout that has some documentation pages."""
+    root = tmp_path / 'checkout'
+    howto = root / 'docs' / 'howto'
+    howto.mkdir(parents=True)
+    for name in ('index.md', 'brew.md'):
+        (howto / name).write_text('# A page\n')
+    monkeypatch.chdir(root)
+    return root
+
+
 def commits_log(*commits: tuple[str, str, list[str]]) -> str:
     """Return a `--commits` log, as git writes one, for (subject, body, files) tuples."""
     return ''.join(
@@ -271,6 +283,7 @@ class TestCommitDigest:
         assert len(digest) < 4100
         assert digest.endswith('[...]')
 
+    @pytest.mark.usefixtures('checkout')
     def test_links_the_documentation_pages_a_commit_changed(self):
         digest = commit_digest(
             commits_log((
@@ -282,6 +295,20 @@ class TestCommitDigest:
         )
         assert digest.endswith(f'Documentation pages: {DOCS}/howto/brew/')
 
+    @pytest.mark.usefixtures('checkout')
+    def test_does_not_link_a_page_the_release_removed(self):
+        digest = commit_digest(
+            commits_log(
+                ('docs: how to stew (#8)', '', ['docs/howto/stew.md']),
+                ('docs: move stewing to brewing (#9)', '', ['docs/howto/brew.md']),
+            ),
+            docs_url=DOCS,
+        )
+        assert 'Files: docs/howto/stew.md' in digest
+        assert f'{DOCS}/howto/stew/' not in digest
+        assert digest.endswith(f'Documentation pages: {DOCS}/howto/brew/')
+
+    @pytest.mark.usefixtures('checkout')
     def test_no_docs_url_is_no_links(self):
         digest = commit_digest(
             commits_log(('docs: brew (#9)', '', ['docs/howto/brew.md'])),
@@ -489,6 +516,7 @@ class TestConsoleScript:
         assert 'Compare: https://example.com/compare' in user['content']
         assert '## 3.8.1' in user['content']
 
+    @pytest.mark.usefixtures('checkout')
     def test_sends_the_commit_messages_with_their_doc_links(self, files, monkeypatch, tmp_path):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')

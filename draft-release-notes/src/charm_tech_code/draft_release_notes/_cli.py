@@ -121,7 +121,8 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar='URL',
         help=(
             'Where the documentation is published, so that a page a commit changed '
-            'can be linked. Only used with --commits. Optional.'
+            'can be linked. Run from the root of the checkout, since a page that is not '
+            'there is left out. Only used with --commits. Optional.'
         ),
     )
     parser.add_argument(
