@@ -163,8 +163,9 @@ TOX_SUMMARY = re.compile(
         # "lint: FAIL code 1 (0.17 seconds)", one for each environment
         \S+:[ ](?:OK|SKIP|FAIL(?:[ ]code[ ]-?\d+)?)[ ]\(.*seconds\)$
         |
-        # "lint: FAIL ✖ in 0.17 seconds", when another environment runs after it
-        \S+:[ ](?:OK[ ]✔|FAIL[ ]✖)[ ]in[ ].*seconds$
+        # "lint: FAIL ✖ in 0.17 seconds", when another environment runs after it.
+        # The symbol is one of "+?!" if the output isn't UTF-8.
+        \S+:[ ](?:OK|SKIP|FAIL)[ ][✔⚠✖+?!][ ]in[ ]\d.*(?:second|minute|hour|day)s?$
         |
         \[tox\][ ]unused[ ]config[ ]key\(s\):
         |
