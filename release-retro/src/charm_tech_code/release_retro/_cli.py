@@ -55,9 +55,9 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar='YYYY-MM-DD',
         help=(
-            'Also count how often each failed test has failed in the same '
-            'workflows on any branch since this date. Slow: it reads the log of '
-            'every failed job in that time.'
+            'Also count how often each failed test has failed on any branch, in '
+            'any workflow, since this date, and list other tests that keep '
+            'failing. Slow: it reads the log of every failed job in that time.'
         ),
     )
     return parser
