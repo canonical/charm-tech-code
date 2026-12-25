@@ -84,6 +84,9 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
             continue
         if number not in misread and (match := _MD_FENCE.match(line)):
             marker, info = match.groups()
+            if marker[0] != ':' and info.rstrip().endswith('-->'):
+                # The end of a comment that opened on the fence's first line.
+                continue
             directive = _directive(info)
             if marker[0] == ':' and directive not in CODE_DIRECTIVES:
                 # A colon fence is an admonition unless it holds code, and what

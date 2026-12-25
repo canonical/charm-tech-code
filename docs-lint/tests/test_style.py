@@ -185,11 +185,14 @@ def test_link_text_is_still_checked_after_code(tmp_path: pathlib.Path, text: str
         '- Item\n  - ```text\n    example\n    ```\n',
         '10. ```text\n    example\n    ```\n',
         '<!-- Hidden.\n\n```text\nexample\n``` -->\n',
+        '<!-- ```text\nexample\n``` -->\n',
+        '<!-- ~~~\nexample\n~~~ -->\n',
     ],
 )
 def test_link_text_is_still_checked_between_fences(tmp_path: pathlib.Path, text: str):
     """If the end of the first fence were missed, it would run on to the second."""
-    text = f'# Links\n\n{text}\nSee [here](x).\n\n```text\nexample\n```\n'
+    fence = '~~~' if '~~~' in text else '```'
+    text = f'# Links\n\n{text}\nSee [here](x).\n\n{fence}text\nexample\n{fence}\n'
     assert 'CharmTech.LinkText' in _checks(tmp_path, text)
 
 
