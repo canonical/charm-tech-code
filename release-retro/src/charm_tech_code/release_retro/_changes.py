@@ -49,7 +49,8 @@ class LineEdit:
     after: str | None
 
 
-@dataclasses.dataclass(frozen=True)
+# Compared by identity, because a duplicated entry is two lines with the same text.
+@dataclasses.dataclass(frozen=True, eq=False)
 class _Line:
     """A removed or added line, and which run of changed lines it was in."""
 

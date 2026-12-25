@@ -141,6 +141,22 @@ def test_a_line_moved_to_another_section(before: str, after: str, kind: str):
     ]
 
 
+def test_one_of_two_identical_lines_is_moved():
+    entry = _entry('Use JujuVersion', 1)
+    patch = f'@@ -1,3 +1,2 @@\n-{entry}\n-{entry}\n ## Fixes\n+{entry}'
+    assert _changes.from_patch(patch) == [
+        _changes.LineEdit('moved', entry, entry),
+        _changes.LineEdit('cut', entry, None),
+    ]
+
+
+def test_two_identical_lines_are_both_edited():
+    before = _entry('Use JujuVersion', 1)
+    after = _entry('Use `JujuVersion`', 1)
+    patch = f'@@ -1,2 +1,2 @@\n-{before}\n-{before}\n+{after}\n+{after}'
+    assert _changes.from_patch(patch) == [_changes.LineEdit('backticks', before, after)] * 2
+
+
 def test_lines_for_different_pull_requests_are_not_paired():
     before = _entry('A collection of buffering and encoding fixes', 1)
     after = _entry('A collection of small model fixes', 2)
