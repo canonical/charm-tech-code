@@ -326,9 +326,42 @@ Run: {run_url}
 ## empty)
 
 {candidates_block}
-
+{final_lines_block}
 Produce the JSON envelope now.
 """
+
+FINAL_LINES_HEADING = """
+## What each failed job printed last, before it stopped (its `final_lines`)
+
+These jobs have no `pytest_failures` and no `traceback_top_error`, so the
+lines below are the best evidence for what failed: each job stopped here.
+An earlier line in its `tail_excerpt` that the job carried on past (more
+work follows it in the excerpt) did not stop the job, whatever it says. It
+is at most context: do not give it as the cause, and do not put it in the
+title.
+
+"""
+
+
+def render_final_lines(signature: RunSignature) -> str:
+    """List each failed job's `final_lines`, or return '' if no job has any.
+
+    They are already in the signature JSON. They are repeated after the
+    candidates because a candidate's own account of an earlier failure can
+    otherwise be the last thing read before the answer is written, and be
+    repeated as this run's cause. The instruction about them is in this
+    section rather than in the system prompt, so that a run where every job
+    has better evidence gets a prompt with nothing about them.
+    """
+    entries = []
+    for job in signature.jobs:
+        if not job.final_lines:
+            continue
+        lines = '\n'.join(f'  > {line}' for line in job.final_lines)
+        entries.append(f'- {job.job_name}:\n{lines}')
+    if not entries:
+        return ''
+    return FINAL_LINES_HEADING + '\n'.join(entries) + '\n'
 
 
 def build_prompt(
@@ -340,5 +373,6 @@ def build_prompt(
         run_url=run_url,
         signature_json=signature.as_json(),
         candidates_block=candidates_block,
+        final_lines_block=render_final_lines(signature),
     )
     return SYSTEM_PROMPT, user
