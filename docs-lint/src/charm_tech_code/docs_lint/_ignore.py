@@ -38,6 +38,8 @@ CODE_DIRECTIVES = frozenset({'code-block', 'code', 'sourcecode', 'prompt', 'term
 
 # A fence can open on a list item's own line. The text after a backtick fence
 # can't have a backtick in it, or it is a code span at the start of a paragraph.
+# A fence that's indented further, as in a nested list item, isn't recognised, and
+# its code is read as text. The usual cost is a false alert, not a lost one.
 _MD_FENCE = re.compile(r' {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,4})?(`{3,}(?!.*`)|~{3,}|:{3,})(.*)$')
 _MD_VALE_SWITCH = re.compile(r'\s*<!--\s*vale\s+(off|on)\s*-->\s*$')
 _MD_VALE_RULE = re.compile(r'\s*<!--\s*vale\s+(CharmTech(?:\.LinkText)?)\s*=\s*(NO|YES)\s*-->\s*$')
