@@ -1,0 +1,41 @@
+# style/docs.md: British spelling for now. Canonical.000-US-spellcheck
+# accepts both spellings, so nothing catches a mix today. A short list of
+# the words that actually occur; identifiers in code format are skipped.
+extends: substitution
+message: "Use British spelling: '%s', not '%s'."
+level: warning
+ignorecase: true
+scope: [sentence, blockquote, list, heading, table.cell]
+swap:
+  behavior: behaviour
+  behaviors: behaviours
+  color: colour
+  favorite: favourite
+  initialize: initialise
+  initialized: initialised
+  initializes: initialises
+  initializing: initialising
+  initialization: initialisation
+  serialize: serialise
+  serialized: serialised
+  serialization: serialisation
+  customize: customise
+  customized: customised
+  organize: organise
+  organized: organised
+  organization: organisation
+  recognize: recognise
+  recognized: recognised
+  normalize: normalise
+  normalized: normalised
+  prioritize: prioritise
+  minimize: minimise
+  maximize: maximise
+  authorize: authorise
+  authorized: authorised
+  authorization: authorisation
+  analyze: analyse
+  optimize: optimise
+  labeled: labelled
+  canceled: cancelled
+  center: centre

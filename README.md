@@ -7,6 +7,7 @@ Each tool is its own package in its own top-level directory, with its own `pypro
 | directory | what it does |
 |---|---|
 | [`ai-failure-notifier`](ai-failure-notifier) | Triages and enriches the issue opened when a scheduled workflow fails. |
+| [`docs-lint`](docs-lint) | Checks the Markdown and reST lines a pull request adds against the Charm Tech docs style. |
 | [`changelog`](changelog) | Turns a range of commits into our changelog format, and makes the version decisions around a release. |
 | [`draft-release-notes`](draft-release-notes) | Drafts a release's notes with a model, for a human to edit before publishing. |
 
