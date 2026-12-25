@@ -106,12 +106,23 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        '--facts',
+        default=None,
+        metavar='PATH',
+        help=(
+            'Facts about the project at this release, as text, such as the parts of its '
+            'reference documentation that the changes touch. The model uses them to '
+            'answer what the commit messages leave open. Optional.'
+        ),
+    )
+    parser.add_argument(
         '--docs-url',
         default=None,
         metavar='URL',
         help=(
             'Where the documentation is published, so that a page a commit changed '
-            'can be linked. Only used with --commits. Optional.'
+            'can be linked. Run from the root of the checkout, since a page that is not '
+            'there is left out. Only used with --commits. Optional.'
         ),
     )
     parser.add_argument(
@@ -213,6 +224,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         _write(args, placeholder(args.version, reason), None, reason)
         return 0
 
+    # Every page would be left out as one that isn't there any more.
+    docs_dir = args.docs_dir.strip('/')
+    if args.commits and args.docs_url and not pathlib.Path(docs_dir).is_dir():
+        print(
+            f'{docs_dir} is not a directory here, so no documentation pages are linked:'
+            ' run from the root of the checkout.',
+            file=sys.stderr,
+        )
+
     exemplars = pathlib.Path(args.exemplars).read_text() if args.exemplars else ''
     commits = (
         commit_digest(
@@ -235,6 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         commits=commits,
         newest=args.newest_release,
         public_api=pathlib.Path(args.public_api).read_text() if args.public_api else '',
+        facts=pathlib.Path(args.facts).read_text() if args.facts else '',
     )
     # The second draft is asked for at the same time as the first, so that the
     # run takes about as long as it would for one; the first is asked for on

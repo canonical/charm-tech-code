@@ -182,6 +182,28 @@ class TestUserPrompt:
         assert prompt.index('# The commit messages') < prompt.index('# The public API')
         assert prompt.index('# The public API') < prompt.index('# Exemplar releases')
 
+    def test_adds_the_facts_after_the_public_api(self):
+        prompt = user_prompt(
+            repo='canonical/charmlint',
+            version='0.6.0',
+            previous='0.5.0',
+            branch='main',
+            changelog=CHANGELOG,
+            exemplars='## 0.5.0\n\nA good release.\n',
+            public_api='charmlint: lint\n',
+            facts='Warnings never change the exit code.\n',
+        )
+        section = '# Facts about the project at this release\n\nWarnings never change'
+        assert section in prompt
+        assert prompt.index('# The public API') < prompt.index('# Facts about')
+        assert prompt.index('# Facts about') < prompt.index('# Exemplar releases')
+
+    def test_no_facts_is_no_section(self):
+        prompt = user_prompt(
+            repo='r/r', version='1.0.0', previous='0.9.0', branch='main', changelog='x',
+        )  # fmt: skip
+        assert '# Facts' not in prompt
+
     def test_no_public_api_is_no_section(self):
         prompt = user_prompt(
             repo='r/r', version='1.0.0', previous='0.9.0', branch='main', changelog='x',
@@ -194,6 +216,18 @@ class TestUserPrompt:
             exemplars='\n\n',
         )  # fmt: skip
         assert 'Exemplar' not in prompt
+
+
+@pytest.fixture
+def checkout(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """Work from the root of a checkout that has some documentation pages."""
+    root = tmp_path / 'checkout'
+    howto = root / 'docs' / 'howto'
+    howto.mkdir(parents=True)
+    for name in ('index.md', 'brew.md'):
+        (howto / name).write_text('# A page\n')
+    monkeypatch.chdir(root)
+    return root
 
 
 def commits_log(*commits: tuple[str, str, list[str]]) -> str:
@@ -249,6 +283,7 @@ class TestCommitDigest:
         assert len(digest) < 4100
         assert digest.endswith('[...]')
 
+    @pytest.mark.usefixtures('checkout')
     def test_links_the_documentation_pages_a_commit_changed(self):
         digest = commit_digest(
             commits_log((
@@ -260,6 +295,20 @@ class TestCommitDigest:
         )
         assert digest.endswith(f'Documentation pages: {DOCS}/howto/brew/')
 
+    @pytest.mark.usefixtures('checkout')
+    def test_does_not_link_a_page_the_release_removed(self):
+        digest = commit_digest(
+            commits_log(
+                ('docs: how to stew (#8)', '', ['docs/howto/stew.md']),
+                ('docs: move stewing to brewing (#9)', '', ['docs/howto/brew.md']),
+            ),
+            docs_url=DOCS,
+        )
+        assert 'Files: docs/howto/stew.md' in digest
+        assert f'{DOCS}/howto/stew/' not in digest
+        assert digest.endswith(f'Documentation pages: {DOCS}/howto/brew/')
+
+    @pytest.mark.usefixtures('checkout')
     def test_no_docs_url_is_no_links(self):
         digest = commit_digest(
             commits_log(('docs: brew (#9)', '', ['docs/howto/brew.md'])),
@@ -467,6 +516,7 @@ class TestConsoleScript:
         assert 'Compare: https://example.com/compare' in user['content']
         assert '## 3.8.1' in user['content']
 
+    @pytest.mark.usefixtures('checkout')
     def test_sends_the_commit_messages_with_their_doc_links(self, files, monkeypatch, tmp_path):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
@@ -481,6 +531,27 @@ class TestConsoleScript:
         assert '## docs: a how-to for brewing (#9)\n\nBrew.' in user
         assert f'Documentation pages: {DOCS}/howto/brew/' in user
 
+    @pytest.mark.parametrize(
+        'directory, extra, warned',
+        [
+            ('.', [], False),
+            # The commits list paths from the root, so none of them is found here.
+            ('docs', [], True),
+            ('.', ['--docs-dir', 'dosc'], True),
+        ],
+    )
+    def test_says_when_the_documentation_is_not_there(
+        self, files, monkeypatch, tmp_path, capsys, checkout, directory, extra, warned
+    ):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        monkeypatch.chdir(checkout / directory)
+        commits = tmp_path / 'commits.txt'
+        commits.write_text(commits_log(('docs: brewing (#9)', 'Brew.', ['docs/howto/brew.md'])))
+        with mock.patch.object(urllib.request, 'urlopen', model_says('A routine release.')):
+            assert self.run(files, '--commits', str(commits), '--docs-url', DOCS, *extra) == 0
+        assert ('no documentation pages are linked' in capsys.readouterr().err) is warned
+
     def test_sends_the_public_api(self, files, monkeypatch, tmp_path):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
         monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
@@ -491,6 +562,17 @@ class TestConsoleScript:
             assert self.run(files, '--public-api', str(public_api)) == 0
         user = json.loads(urlopen.call_args.args[0].data)['messages'][1]['content']
         assert '# The public API at this release\n\nops.testing: Context, ProxyConfig' in user
+
+    def test_sends_the_facts(self, files, monkeypatch, tmp_path):
+        monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
+        monkeypatch.setenv('OPENROUTER_MODEL', 'some/model')
+        facts = tmp_path / 'facts.md'
+        facts.write_text('Warnings never change the exit code.\n')
+        urlopen = model_says('A routine release.')
+        with mock.patch.object(urllib.request, 'urlopen', urlopen):
+            assert self.run(files, '--facts', str(facts)) == 0
+        user = json.loads(urlopen.call_args.args[0].data)['messages'][1]['content']
+        assert '# Facts about the project at this release\n\nWarnings never change' in user
 
     def test_a_failed_call_writes_the_placeholder_and_succeeds(self, files, monkeypatch):
         monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-test')
