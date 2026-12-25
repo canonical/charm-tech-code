@@ -228,6 +228,17 @@ def test_new_source_in_lock(config):
     assert decide(pr, config).required == 1
 
 
+def test_new_commit_in_lock(config):
+    """A new commit from the same git repository counts, since it could be from a fork."""
+    url = 'https://github.com/canonical/operator?branch=main'
+    base = f'[[package]]\nname = "ops"\nversion = "1"\nsource = {{ git = "{url}#abc123" }}\n'
+    head = base.replace('abc123', 'def456')
+    pr = make_pr(['uv.lock'], base={'uv.lock': base}, head={'uv.lock': head})
+    decision = decide(pr, config)
+    assert decision.required == 2
+    assert decision.reason == f'A new dependency: `uv.lock` adds `ops from {url}#def456`.'
+
+
 def test_the_project_itself_has_no_source(config):
     base = '[[package]]\nname = "charmlint"\nsource = { virtual = "." }\n'
     head = base.replace('virtual', 'editable')

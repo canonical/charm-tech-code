@@ -116,7 +116,8 @@ def added_dependencies(pr: PullRequest, patterns: Iterable[str]) -> list[str]:
     """A description of each package a dependency file gains, by file.
 
     A version bump of a package that is already there isn't an addition, and
-    nor is renaming the file. A file the check can't read (an unknown kind, or
+    nor is renaming the file. A new commit of a package from git is one (see
+    `_uv_lock_entries`). A file the check can't read (an unknown kind, or
     one that doesn't parse) counts as adding a dependency, since nothing shows
     that it doesn't.
     """
@@ -192,7 +193,13 @@ _PYPI = {'registry': 'https://pypi.org/simple'}
 
 
 def _uv_lock_entries(text: str) -> set[str]:
-    """The locked package names, and the source of each one that isn't from PyPI."""
+    """The locked package names, and the source of each one that isn't from PyPI.
+
+    A git source includes the commit, so a new commit is a new entry. That's
+    deliberate: GitHub serves the commits in a repository's forks from the
+    repository's own URL, and uv doesn't check that the commit is on the branch,
+    so the new one could be anybody's.
+    """
     entries: set[str] = set()
     for package in tomllib.loads(text).get('package', []):
         name = _normalise(package['name'])
