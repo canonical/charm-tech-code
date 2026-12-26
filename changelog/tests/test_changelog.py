@@ -1066,7 +1066,10 @@ class TestChangelogNone:
         ):
             assert _cli.main(['changes-entry', '--repo', REPO, '--tag', '1.0.0']) == 0
         assert 'worker' not in out.getvalue()
-        assert 'feat: run events in a worker (#1)' in err.getvalue()
+        # The whole line, because release workflows look for these exact words.
+        assert err.getvalue() == (
+            'changelog: left out, as its description asks: feat: run events in a worker (#1)\n'
+        )
 
 
 class TestFeatureSection:

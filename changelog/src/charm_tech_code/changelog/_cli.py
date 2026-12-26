@@ -621,6 +621,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             names=names,
         )
     if args.command in ('release-notes', 'changes-entry'):
+        # The release workflows in operator and charmlint look for this exact
+        # wording, to list these changes in the release pull request.
         for subject in unlisted_changes(log_text):
             print(f'changelog: left out, as its description asks: {subject}', file=sys.stderr)
 
