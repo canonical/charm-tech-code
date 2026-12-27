@@ -1,0 +1,9 @@
+# Cut "Note that" (corrected in the team's docs reviews).
+extends: existence
+message: "Cut '%s': start with what the reader should know."
+level: warning
+ignorecase: true
+nonword: true
+scope: [sentence, blockquote, list, table.cell]
+tokens:
+  - '\bnote that\b'
