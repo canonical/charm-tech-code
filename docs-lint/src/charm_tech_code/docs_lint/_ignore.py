@@ -86,7 +86,7 @@ def _markdown(lines: list[str]) -> tuple[set[int], dict[int, list[tuple[int, int
             continue
         if number not in misread and (match := _MD_FENCE.match(line)):
             marker, info = match.groups()
-            if marker[0] != ':' and info.rstrip().endswith('-->'):
+            if marker[0] != ':' and info.strip() == '-->':
                 # The end of a comment that opened on the fence's first line.
                 continue
             directive = _directive(info)
